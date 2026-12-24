@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>both</title>
+
+<link rel="stylesheet" href="app.css"></head>
+<body><h1>Lamp</h1><button id="t" aria-label="Dark mode">🌙</button><p>It is dark outside.</p>
+<script>
+t.onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark";  };
+</script></body></html>

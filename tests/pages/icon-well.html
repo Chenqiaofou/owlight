@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>icon</title><link rel="stylesheet" href="base.css">
+<style>
+button { background: none; border: 0; padding: 8px; color: inherit; }
+.mask { width: 24px; height: 24px; display: inline-block; background: currentColor; -webkit-mask: radial-gradient(circle, #000 60%, transparent 62%); mask: radial-gradient(circle, #000 60%, transparent 62%); }
+.veil { fill: none; }
+@media (prefers-color-scheme: dark) { .veil { fill: #ffffff; opacity: .1; } }
+/* thin lines on a veil that lies over the whole icon */
+</style></head>
+<body>
+<h1>Files</h1>
+<button aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.300-4.300"/></svg></button>
+<button aria-label="More"><svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" class="veil"/><path d="M7 12h10" stroke="currentColor" stroke-width="1.500"/></svg></button>
+<button aria-label="Done"><span class="mask"></span></button>
+</body></html>

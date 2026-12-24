@@ -1,0 +1,6 @@
+:root { color-scheme: light; --card: #ffffff; --text: #1f2937; --line: #cbd0d8; }
+:root[data-theme="dark"] { color-scheme: dark; --card: #16181d; --text: #e8eaee; --line: #3a3f4a; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--card); color: var(--text); }
+#app { padding: 32px; }
+.window { position: fixed; left: 40%; top: 30%; width: 260px; padding: 20px; border-radius: 12px; background: var(--card); color: var(--text); border: 1px solid var(--line); }
+button { font: inherit; color: inherit; background: none; border: 1px solid #8b93a0; border-radius: 8px; padding: 8px 14px; }

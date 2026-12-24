@@ -1,0 +1,5 @@
+body { margin: 0; padding: 32px; background: #ffffff; color: #1f2937; font: 16px/1.5 system-ui, sans-serif; }
+.one { color: #4b5563; }
+.two { font-weight: 600; color: #4b5563; }
+.three { color: rgb(75, 85, 99); }
+@media (prefers-color-scheme: dark) { body { background: #111318; color: #e5e7eb; } }

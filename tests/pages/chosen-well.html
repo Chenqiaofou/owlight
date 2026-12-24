@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>chosen</title><link rel="stylesheet" href="base.css">
+<style>
+.tabs { display: flex; gap: 4px; }
+.tab { padding: 8px 16px; border-radius: 8px; }
+.tab[aria-selected=true] { background: #e5e7eb; }
+@media (prefers-color-scheme: dark) { .tab[aria-selected=true] { background: #343a46; } }
+</style></head>
+<body>
+<div class="tabs" role="tablist"><div class="tab" role="tab" aria-selected="true">Day</div><div class="tab" role="tab" aria-selected="false">Week</div><div class="tab" role="tab" aria-selected="false">Month</div></div>
+</body></html>

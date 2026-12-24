@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>views</title>
+<script>try { if (localStorage.look === "dark") document.documentElement.classList.add("dark"); } catch (e) {}</script>
+<link rel="stylesheet" href="app.css"></head>
+<body>
+<nav><button data-v="home">Home</button><button data-v="notes">Notes</button><button data-v="photos">Photos</button><button id="s">Settings</button><div class="fold" id="f"><button id="t">Darkmode</button></div></nav>
+<main id="m"></main>
+<script>
+const views = {home: "<h1>Home</h1><p>Everything is quiet.</p>", notes: "<h1>Notes</h1><p class=note>Buy a new kettle.</p>", photos: "<h1>Photos</h1><div class=photo role=img aria-label='The coast at night'></div><p class=soft>The coast at night</p>"};
+const show = v => { m.innerHTML = views[v]; };
+for (const b of document.querySelectorAll("[data-v]")) b.onclick = () => show(b.dataset.v);
+s.onclick = () => f.classList.toggle("open");
+t.onclick = () => { const on = document.documentElement.classList.toggle("dark"); try { localStorage.look = on ? "dark" : "light"; } catch (e) {} };
+show("home");
+</script>
+</body></html>

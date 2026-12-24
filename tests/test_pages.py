@@ -1,0 +1,359 @@
+"""Every kind of fault, once ill and once well, in a real browser: it has to be found, and nothing else may be said.
+
+    python3 tests/all.py                        # all of them, several at once: about a minute
+    python3 -m unittest discover tests          # the same, one after the other
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'skills/owlight/scripts'))
+import browser  # noqa: E402
+import hints  # noqa: E402
+import owlight  # noqa: E402
+import source  # noqa: E402
+import visit  # noqa: E402
+
+# page -> the only kinds of problem that may be reported for the ill one
+ILL = {'text': {'text'}, 'gradient': {'text'}, 'on-picture': {'text'}, 'icon': {'icon'}, 'border': {'edge'}, 'logo': {'picture'}, 'popup': {'block'}, 'tooltip': {'block'}, 'controls': {'controls'}, 'field': {'block'},
+       'chart-svg': {'chart'}, 'chart-canvas': {'chart'}, 'code': {'block'}, 'selection': {'selection'}, 'focus': {'focus'}, 'chosen': {'chosen'}, 'block': {'block'}, 'shadow': {'edge'}, 'hover': {'hover'}, 'glare': {'hover'}, 'line': {'bright-line'}}
+
+
+@unittest.skipUnless(browser.find_browser(), 'no browser here')
+class Pages(unittest.TestCase):
+    """All pages that follow the computer, in one visit."""
+
+    @classmethod
+    def setUpClass(cls):
+        project = source.Project(HERE / 'pages')
+        project.facts_now = project.facts()
+        url = owlight.serve(HERE / 'pages')
+        names = [f'/{n}-{s}.html' for n in ILL for s in ('sick', 'well')] + ['/traps.html']
+        with browser.Browser() as b:
+            v = visit.Look(b, project)
+            cls.how = v.begin(url + 'text-well.html')
+            results, cls.failed, cls.rest = v.tour(url + 'text-well.html', 60, names, 4)
+            cls.facts = v.facts
+        cls.project, cls.all = project, {}
+        for r in results: cls.all[r['label']] = hints.gather([r], project), r
+
+    def sure(self, page): return [p for p in self.all[page][0] if p['sure']]
+
+    def test_every_page_was_opened(self):
+        self.assertEqual(self.how['kind'], 'system')
+        self.assertEqual((self.failed, self.rest), ({}, []))
+        self.assertEqual(len(self.all), 2 * len(ILL) + 1)
+
+    def test_ill(self):
+        for n, kinds in ILL.items():
+            with self.subTest(n):
+                got = self.sure(f'/{n}-sick.html')
+                if n == 'controls':  # nothing on the page itself gives it away except the fields
+                    self.assertTrue({p['kind'] for p in got} <= {'controls'})
+                    self.assertGreater(sum(self.all[f'/{n}-sick.html'][1]['dark']['facts']['canvas']), 700)
+                else: self.assertEqual({p['kind'] for p in got}, kinds, [(p['kind'], [f['name'] for f in p['found']]) for p in got])
+
+    def test_well(self):
+        for n in ILL:
+            with self.subTest(n): self.assertEqual([(p['kind'], p['found'][0]['name'], p['found'][0].get('c')) for p in self.sure(f'/{n}-well.html')], [])
+
+    def test_bright_lines(self):
+        """Borders, rules, a line between columns, a border made of a shadow. One colour in five rules is one problem."""
+        got = [p for p in self.all['/line-sick.html'][0] if p['kind'] == 'bright-line']
+        self.assertEqual(sorted((len(p['found']), p['sure']) for p in got), [(1, True), (5, True)])
+        many, named = sorted(got, key=lambda p: -len(p['found']))
+        self.assertIn('the same colour is written in 5 rules. Give it a name, such as `--line: #e5e5ea`', hints.fix(many, self.project, self.facts, self.how))
+        self.assertIn('`--rule` needs another value in the dark, something like #3', hints.fix(named, self.project, self.facts, self.how))
+        maybe = [p for p in self.all['/line-well.html'][0] if p['kind'] == 'bright-line']
+        self.assertEqual([(p['found'][0]['says'], p['sure']) for p in maybe], [('A pale red, nobody knows why', False)])  # not sure is allowed there, and nothing else
+
+    def test_traps(self):
+        self.assertEqual([(p['kind'], [(f['name'], f['says'], f.get('c')) for f in p['found']]) for p in self.sure('/traps.html')], [])
+
+    def test_the_line_is_named(self):
+        """The file and the line of the declaration, not only the element."""
+        for n, want in {'text': 'color: #4b5563', 'block': 'background: #ffffff', 'shadow': 'box-shadow', 'hover': 'background: #f3f4f6', 'focus': 'outline: 2px solid #111827', 'border': 'border-color: #12141a', 'code': 'background: #f6f8fa', 'popup': 'background: #ffffff', 'chosen': 'background: #111318', 'line': '#e5e5ea'}.items():
+            with self.subTest(n):
+                rows = [w for p in self.sure(f'/{n}-sick.html') for w in hints.places(p, self.project)]
+                said = [(HERE / 'pages' / w.rsplit(':', 1)[0]).read_text(encoding='utf-8').split('\n')[int(w.rsplit(':', 1)[1]) - 1] for w in rows]
+                self.assertTrue(any(want in s for s in said), (rows, said))
+
+    def test_a_variable_that_fits_is_suggested(self):
+        p = self.sure('/block-sick.html')[0]
+        self.assertIn('#', hints.fix(p, self.project, self.facts, self.how))
+
+
+class Server:
+    """A small server that notes what was asked of it, and can be slow with pictures."""
+
+    def __init__(self, folder, slow=0):
+        asked = self.asked = []
+
+        class Handler(SimpleHTTPRequestHandler):
+            def __init__(self, *a): super().__init__(*a, directory=str(folder))
+            def log_message(self, *a): pass
+
+            def do_GET(self):
+                if self.path.endswith('.svg'): time.sleep(slow)
+                try: super().do_GET()
+                except OSError: pass
+
+            def do_POST(self): asked.append(self.path); self.send_response(204); self.end_headers()
+        self.http = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.url = f'http://127.0.0.1:{self.http.server_port}/'
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+
+    def __enter__(self): return self
+    def __exit__(self, *a): self.http.shutdown(); self.http.server_close()
+
+
+def run(folder, *more, target='.', do='look'):
+    """The command, in this process. Returns (exit code, what it printed)."""
+    import io
+    from contextlib import redirect_stdout
+    out, was = io.StringIO(), os.getcwd()
+    try:
+        os.chdir(folder)
+        with redirect_stdout(out): code = owlight.main([do, *([target] if target else []), *more])
+    finally: os.chdir(was)
+    return code, out.getvalue()
+
+
+@unittest.skipUnless(browser.find_browser(), 'no browser here')
+class Apps(unittest.TestCase):
+    """Whole visits: the first, and the one after the changes."""
+
+    def setUp(self): self.tmp = Path(tempfile.mkdtemp(prefix='owlight test '))  # with a space, as on many computers
+    def tearDown(self): shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def app(self, name, into='app'):
+        to = self.tmp / into
+        to.mkdir(exist_ok=True)
+        for f in (HERE / 'pages/apps' / name).iterdir(): shutil.copy(f, to)
+        return to
+
+    def test_white_flash_then_mended(self):
+        at = self.app('flash-sick')
+        code, said = run(at)
+        self.assertEqual(code, 1, said)
+        self.assertIn('A white flash before the page turns dark', said)
+        self.assertIn('localStorage.getItem("theme")==="dark"', said)
+        self.assertIn('1 thing to fix', said)
+        self.app('flash-well')
+        code, said = run(at)
+        self.assertEqual(code, 0, said)
+        self.assertIn('1 fixed, 0 left, 0 new', said)
+        self.assertIn('The light theme looks the same as before', said)
+        self.assertTrue((at / 'owlight/before-after.html').exists())
+
+    def test_window_outside_of_the_theme(self):
+        at = self.app('outside-sick')
+        code, said = run(at)
+        self.assertEqual(code, 1, said)
+        self.assertIn('A pop-up that stays light', said)
+        self.assertIn('after pressing "Open details"', said)
+        self.assertIn('Set the theme on <html> instead', said)
+        self.app('outside-well')
+        code, said = run(at)
+        self.assertEqual(code, 0, said)
+        self.assertIn('fixed, 0 left, 0 new', said)
+
+    def test_a_border_nobody_thought_of(self):
+        """All surfaces and texts are mended, only `--line` has no dark value. That was "0 left" once."""
+        at = self.app('lines')
+        code, said = run(at)
+        self.assertEqual(code, 1, said)
+        self.assertIn('`--line` is #e5e5ea in the dark too', said)
+        css = at / 'style.css'
+        dark = 'html.dark{color-scheme:dark;--bg:#101114;--ink:#f2f2f7}\nhtml.dark .card,html.dark #menu{background:#1c1d21} html.dark a{color:#6ea8ff} html.dark .hint,html.dark .quiet{color:#a5a5ad} html.dark td{border-color:#33343a}\n'
+        css.write_text(css.read_text(encoding='utf-8') + dark, encoding='utf-8')
+        code, said = run(at)
+        self.assertEqual((code, said.count('\n 2. A')), (1, 0), said)
+        self.assertRegex(said, r'\n 1\. A line that glares')
+        self.assertIn('1 left, 0 new', said)
+        css.write_text(css.read_text(encoding='utf-8') + 'html.dark{--line:#37373b}\n', encoding='utf-8')
+        code, said = run(at)
+        self.assertEqual(code, 0, said)
+        self.assertIn('0 left, 0 new', said)
+
+    def test_a_block_with_a_border_of_its_own(self):
+        """The border can only be seen when the block is dark. It is named before that."""
+        at = self.app('lines')
+        css = at / 'style.css'
+        css.write_text(css.read_text(encoding='utf-8').replace('.card{background:#fff;border:1px solid var(--line)', '.card{background:#fff;border:1px solid #dcdce2'), encoding='utf-8')
+        code, said = run(at)
+        self.assertIn('Its border stays #dcdce2 and will glare then', said)
+
+    def test_choice_is_forgotten(self):
+        code, said = run(self.app('forgets-sick'))
+        self.assertEqual(code, 1)
+        self.assertIn('The choice is forgotten', said)
+
+    def test_no_dark_mode_yet(self):
+        at = self.app('none')
+        code, said = run(at)
+        self.assertEqual(code, 1)
+        self.assertIn('There is no dark mode yet', said)
+        rows = dict(re.findall(r'^  (--\S+)\s+#\w+\s+(#\w+)', said, re.M))
+        self.assertTrue({'--page', '--surface', '--text', '--line'} <= set(rows), said)
+        self.assertIn('app.css', said)
+
+    def test_the_light_theme_is_watched(self):
+        at = self.app('flash-sick')
+        run(at)
+        css = at / 'app.css'
+        css.write_text(css.read_text().replace('color: #1f2937', 'color: #c4c8ce'))
+        code, said = run(at)
+        self.assertIn('The LIGHT theme looks different', said)
+        self.assertIn('hard to read now', said)
+
+    def test_everything_that_was_ill_is_judged_mended(self):
+        """All ill pages, then the well ones under the same names."""
+        at = self.tmp / 'all'
+        at.mkdir()
+        links = ''.join(f'<p><a href="{n}.html">{n}</a></p>' for n in ILL)
+        for f in ('base.css', 'logo.svg', 'logo-dark.svg'): shutil.copy(HERE / 'pages' / f, at)
+        (at / 'index.html').write_text(f'<!doctype html><title>all</title><link rel="stylesheet" href="base.css">{links}')
+        for n in ILL: shutil.copy(HERE / f'pages/{n}-sick.html', at / f'{n}.html')
+        code, said = run(at, '--most', '40', '--json')
+        self.assertEqual(code, 1)
+        first = json.loads(said)
+        self.assertEqual(len(first['pages']), len(ILL) + 1)
+        for n in ILL: shutil.copy(HERE / f'pages/{n}-well.html', at / f'{n}.html')
+        code, said = run(at, '--most', '40', '--json')
+        second = json.loads(said)
+        self.assertEqual(second['problems'], [])
+        self.assertEqual(len(second['fixed']), len(first['problems']))
+        self.assertEqual(code, 0)
+
+    def test_views_behind_buttons_and_a_hidden_switch(self):
+        at = self.app('views-sick')
+        code, said = run(at)
+        self.assertEqual(code, 1, said)
+        self.assertIn('Opened 3 pages', said)
+        self.assertIn('/ > Notes', said)
+        self.assertIn('The dark comes from the button "Darkmode"', said)
+        self.assertIn('2 things to fix', said)  # the note and the soft words, but not the photo of the night
+        self.assertNotIn('picture', said.split('Suggested next step')[0])
+        self.app('views-well')  # it also has one more button before the others
+        code, said = run(at)
+        self.assertEqual(code, 0, said)
+        self.assertIn('Opened 3 pages', said)
+        self.assertIn('2 fixed, 0 left, 0 new', said)
+
+    def test_the_button_is_pressed_even_if_the_app_follows_the_computer(self):
+        code, said = run(self.app('both-sick'))
+        self.assertEqual(code, 1, said)
+        self.assertIn('The choice is forgotten', said)
+        code, said = run(self.app('both-well', 'well'))
+        self.assertEqual(code, 0, said)
+        self.assertIn('It works, and the choice is still there', said)
+
+    def test_one_colour_in_many_rules_is_one_problem(self):
+        code, said = run(self.app('many'))
+        self.assertEqual(code, 1, said)
+        self.assertIn('2 things to fix', said)
+        self.assertIn('the same colour is written in 3 rules', said)
+        self.assertIn('`:root { color-scheme: light dark }`', said)  # nothing on the page shows it, except the white canvas
+
+    def test_nothing_dangerous_is_pressed_and_nothing_is_sent(self):
+        with Server(HERE / 'pages/apps/danger') as s:
+            code, said = run(self.tmp, target=s.url)
+            self.assertEqual((code, s.asked), (0, []), said)
+            self.assertIn('2 requests that could have changed data were stopped', said)  # the menu, once in the light and once in the dark, and nothing else
+            self.assertIn('Also opened what is behind "More".', said)
+
+    def test_a_black_button_is_not_a_switch(self):
+        with Server(HERE / 'pages/apps/shop') as s:
+            code, said = run(self.tmp, target=s.url)
+            self.assertEqual(s.asked, [], said)
+            self.assertIn('no dark mode', said)
+
+    def test_the_same_button_on_two_pages(self):
+        """"More" opens a healthy menu on the first page and an ill one on the second. It was skipped there once."""
+        code, said = run(self.app('twins'), '--workers', '1')
+        self.assertEqual(code, 1, said)
+        self.assertIn('after pressing "More"', said)
+        self.assertIn('people.html', said)
+        self.assertNotIn('Print this order', said)
+
+    def test_a_sun_a_moon_and_a_part_further_down(self):
+        """Two buttons without words: the moon has to be pressed. And what is mended inside of a scrolling area is seen in both pictures."""
+        at = self.app('pair')
+        code, said = run(at)
+        self.assertIn('sets class="dark" on <html>', said)
+        self.assertIn('This is the oldest letter', said)
+        self.assertEqual((code, said.count('\n 2. ')), (1, 0), said)
+        css = at / 'app.css'
+        css.write_text(css.read_text(encoding='utf-8').replace('--text: #e8eaee;', '--text: #e8eaee; --note: #a3aab6;'), encoding='utf-8')
+        code, said = run(at)
+        self.assertEqual(code, 0, said)
+        self.assertIn('1 fixed, 0 left, 0 new', said)
+        now = json.loads((at / 'owlight/data/now.json').read_text(encoding='utf-8'))['results'][0]
+        self.assertTrue([s for s in now['light']['shots'] if s.startswith('part')] and [s for s in now['dark']['shots'] if s.startswith('part')])
+
+    def test_a_picture_that_comes_late(self):
+        with Server(HERE / 'pages/apps/late', slow=1.2) as s:
+            code, said = run(self.tmp, target=s.url)
+            self.assertEqual(code, 0, said)
+
+    def test_behind_a_sign_in(self):
+        os.environ['OWLIGHT_TEST'] = '1'  # no window
+        with Server(HERE / 'pages/apps/door') as s:
+            code, said = run(self.tmp, target=s.url)
+            self.assertIn('This is a sign-in page', said)
+            self.assertIn('never ask for the password', said)
+            code, said = run(self.tmp, target=s.url + '?somebody', do='signin')
+            self.assertEqual(code, 0, said)
+            code, said = run(self.tmp, '--fresh', target=s.url)
+            self.assertIn('Nobody has written to you', said)
+            self.assertEqual(code, 1, said)
+            code, said = run(self.tmp, target=None, do='forget')
+            self.assertIn('The session is deleted', said)
+            self.assertIn('There is no session', run(self.tmp, target=None, do='forget')[1])
+
+    def test_what_is_meant_so_can_be_left(self):
+        at = self.app('many')
+        run(at)
+        code, said = run(at, '--leave', '1')
+        self.assertIn('1 thing to fix', said)
+        self.assertIn('that you said are fine', said)
+
+    def test_on_a_phone(self):
+        at = self.app('many')
+        code, said = run(at, '--phone')
+        self.assertEqual(code, 1, said)
+        self.assertTrue((at / 'owlight-phone/dark.png').exists())
+        self.assertFalse((at / 'owlight').exists())
+
+    def test_a_browser_that_goes_away_at_the_start(self):
+        """As a Chrome does that has just been updated."""
+        real, gone, b = browser.Wire, [], browser.Browser.__new__(browser.Browser)
+
+        class Lost(real):
+            def ask(self, method, wait=30, **more):
+                if not gone: gone.append(1); b.proc.kill(); b.proc.wait()
+                return super().ask(method, wait, **more)
+        browser.Wire = Lost
+        try: b.__init__(); self.assertTrue(b.context()); b.close()
+        finally: browser.Wire = real
+        self.assertFalse(Path(b.folder).exists())
+
+    def test_told_how(self):
+        at = self.app('views-sick')
+        code, said = run(at, '--dark', 'class:dark')
+        self.assertIn('It was switched on by hand here', said)
+        code, said = run(at, '--dark', 'click:darkmode', '--fresh')
+        self.assertIn('The dark comes from the button', said)
+
+
+if __name__ == '__main__': unittest.main()

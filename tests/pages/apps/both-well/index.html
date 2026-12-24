@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>both</title>
+<script>try { if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme; } catch (e) {}</script>
+<link rel="stylesheet" href="app.css"></head>
+<body><h1>Lamp</h1><button id="t" aria-label="Dark mode">🌙</button><p>It is dark outside.</p>
+<script>
+t.onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; localStorage.theme = r.dataset.theme; };
+</script></body></html>

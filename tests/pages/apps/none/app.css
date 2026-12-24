@@ -1,0 +1,4 @@
+body { margin: 0; padding: 32px; background: #f9fafb; color: #111827; font: 16px/1.5 system-ui, sans-serif; }
+.card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; max-width: 420px; }
+.card p { color: #6b7280; }
+a { color: #2563eb; }

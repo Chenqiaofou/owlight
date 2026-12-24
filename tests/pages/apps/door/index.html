@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>door</title><style>
+:root { color-scheme: light dark; } body { background: light-dark(#fff, #111318); color: light-dark(#1f2937, #e5e7eb); font: 16px/1.5 system-ui, sans-serif; padding: 32px; }
+.inside { color: #4b5563; }
+</style></head>
+<body><div id="d"></div>
+<script>
+const show = () => { d.innerHTML = localStorage.token ? "<h1>Your letters</h1><p class=inside>Nobody has written to you today.</p>" : "<h1>Sign in</h1><form><input aria-label=Name><input type=password aria-label=Password><button>Sign in</button></form><p>Letters for members only.</p>"; };
+show();
+if (new URLSearchParams(location.search).has("somebody")) setTimeout(() => { localStorage.token = "7"; show(); }, 700);  // stands for the person who signs in by hand
+</script></body></html>

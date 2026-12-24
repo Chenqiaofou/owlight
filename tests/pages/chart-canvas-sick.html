@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>chart-canvas</title><link rel="stylesheet" href="base.css">
+<style>
+
+</style></head>
+<body>
+<h1>Sales</h1>
+<canvas id="c" width="420" height="200"></canvas>
+<script>
+const x = c.getContext("2d"), ink = "#1f2937";
+x.strokeStyle = x.fillStyle = ink; x.lineWidth = 2; x.beginPath(); x.moveTo(40, 20); x.lineTo(40, 170); x.lineTo(400, 170); x.stroke();
+x.font = "15px sans-serif"; x.fillText("Sales per week, in thousands", 70, 30); x.fillText("Week 1", 70, 192); x.fillText("Week 2", 150, 192);
+x.fillStyle = "#10b981"; x.fillRect(70, 90, 40, 79); x.fillRect(150, 60, 40, 109);
+</script>
+</body></html>

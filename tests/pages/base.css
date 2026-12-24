@@ -1,0 +1,7 @@
+/* Every page here follows the computer. What is wrong on a page is written on that page. */
+:root { color-scheme: light dark; --page: #ffffff; --surface: #f3f4f6; --text: #1f2937; --muted: #5b6472; --line: #cbd0d8; --accent: #1d4ed8; }
+@media (prefers-color-scheme: dark) { :root { --page: #101216; --surface: #1d2027; --text: #e8eaee; --muted: #a3aab6; --line: #3a3f4a; --accent: #8ab4ff; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+.box { background: var(--surface); border-radius: 12px; padding: 20px; margin: 16px 0; max-width: 520px; }

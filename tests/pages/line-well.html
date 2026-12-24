@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>line</title><link rel="stylesheet" href="base.css">
+<style>
+.card, .note, .ring { border-radius: 12px; padding: 20px; margin: 16px 0; max-width: 420px; }
+.card { border: 1px solid var(--line); }
+:root { --rule: #d9dbe0; }
+.note { border: 1px solid var(--rule); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.columns { display: flex; gap: 16px; }
+.between { width: 1px; background: var(--line); }
+.thin { height: 1px; background: var(--line); }
+.ring { box-shadow: 0 0 0 1px var(--line); }
+@media (prefers-color-scheme: dark) { :root { --rule: #363a44; } }
+/* From here on: as bright as in the light, and meant to be so. */
+.more > * { display: block; margin: 16px 0; padding: 12px; width: 300px; }
+.loud { border: 2px solid #6b7280; }
+.ink { border: 2px solid currentColor; }
+.wrong { border: 1px solid #dc2626; }
+.is-invalid { border: 1px solid #f0d9d9; }
+.brand { border-left: 3px solid #facc15; }
+.tab { border: 1px solid #d9dbe0; }
+.glass { border: 1px solid rgb(255 255 255 / 12%); }
+.shade { border: 1px solid rgb(0 0 0 / 10%); background: var(--surface); }
+.photo { border: 1px solid #e5e5ea; padding: 0; height: 90px; }
+.white { background: #1d4ed8; color: #ffffff; border: 1px solid #d9e2ff; }
+.pale { border: 1px solid #fecaca; }
+</style></head>
+<body>
+<div class="card">A card with a quiet line around it</div>
+<div class="note">Another one, its colour has a name</div>
+<hr>
+<div class="columns"><p>Left</p><i class="between"></i><p>Right</p></div>
+<div class="thin"></div>
+<div class="ring">A border that is written as a shadow</div>
+<div class="more">
+<div class="loud">A frame that is strong in the light too</div>
+<div class="ink">A frame in the colour of the text</div>
+<div class="wrong">This name is taken</div>
+<input class="is-invalid" aria-label="Name" value="Ada">
+<div class="brand">A quote with the colour of the brand</div>
+<div class="tab" role="tab" aria-selected="true">The chosen one</div>
+<div class="glass">A border like glass</div>
+<div class="shade">A border like a shade</div>
+<img class="photo" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='90'%3E%3Crect width='300' height='90' fill='%23557799'/%3E%3C/svg%3E">
+<div class="white">White on blue, by day and by night</div>
+<div class="pale">A pale red, nobody knows why</div>
+<button>Drawn by the browser</button>
+<input aria-label="Drawn by the browser" value="Also drawn by the browser">
+<fieldset>And this one</fieldset>
+<table border="1"><tr><td>An old table</td></tr></table>
+</div>
+</body></html>

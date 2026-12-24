@@ -1,0 +1,4 @@
+html { background: #ffffff; color: #1f2937; color-scheme: light; font: 16px/1.5 system-ui, sans-serif; }
+html.dark { background: #101216; color: #e8eaee; color-scheme: dark; }
+body { margin: 0; padding: 32px; }
+button { font: inherit; color: inherit; background: none; border: 1px solid #8b93a0; border-radius: 8px; padding: 8px 14px; }

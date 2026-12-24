@@ -1,0 +1,5 @@
+:root{--bg:#fff;--ink:#1c1c1e;--line:#e5e5ea}
+html.dark{--bg:#101114;--ink:#f2f2f7}
+body{margin:0;font:16px system-ui;background:var(--bg);color:var(--ink)} header{display:flex;gap:16px;padding:14px;border-bottom:1px solid var(--line)}
+a{color:#0a58ca} .hint{color:#555} .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;width:240px} .quiet{color:#777}
+#menu{background:#fff;padding:8px;width:120px;box-shadow:0 4px 12px #0003} #menu a{display:block} main{padding:16px} td{border-bottom:1px solid #26272b;padding:6px}

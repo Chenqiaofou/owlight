@@ -1,0 +1,39 @@
+name: test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ["3.x"]
+        include:
+          - { os: windows-latest, python: "3.9" }
+          - { os: ubuntu-24.04, python: "3.9" }  # newer ones have no Python 3.9
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python skills/owlight/scripts/browser.py  # which browser is here?
+      - run: python tests/all.py
+      - name: The commands from SKILL.md, in PowerShell
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: powershell
+        run: |
+          cd tests/pages/apps/both-well
+          python "../../../../skills/owlight/scripts/owlight.py" look .
+          if ($LASTEXITCODE) { exit 1 }
+          python "../../../../skills/owlight/scripts/owlight.py" look . --phone
+          if ($LASTEXITCODE) { exit 1 }
+          exit 0
+      - name: The commands from SKILL.md, in cmd
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: cmd
+        run: |
+          cd tests\pages\apps\both-well
+          python "../../../../skills/owlight/scripts/owlight.py" look . || exit /b 1

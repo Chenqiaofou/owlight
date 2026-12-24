@@ -1,0 +1,8 @@
+:root { --page: #ffffff; --text: #1f2937; --note: #4b5563; }
+:root.dark { color-scheme: dark; --page: #101216; --text: #e8eaee; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+header { padding: 12px 24px; }
+button { width: 40px; height: 40px; border: 0; background: none; color: inherit; }
+main { flex: 1; overflow-y: auto; padding: 24px; }
+.far { margin-top: 900px; color: var(--note); }

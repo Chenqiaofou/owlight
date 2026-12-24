@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>popup</title><link rel="stylesheet" href="base.css">
+<style>
+.menu { position: absolute; top: 90px; left: 32px; width: 200px; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 12px; }
+</style></head>
+<body>
+<button aria-haspopup="menu" aria-expanded="false" id="b">Your account</button>
+<p>The menu is put into the body when the button is pressed.</p>
+<script>
+let m; const close = () => { if (m) m.remove(); m = null; };
+b.onclick = () => { if (m) return close(); m = Object.assign(document.createElement("div"), {className: "menu", innerHTML: "<div>Profile</div><div>Billing</div>"}); document.body.append(m); };
+onkeydown = e => { if (e.key === "Escape") close(); };
+</script>
+</body></html>

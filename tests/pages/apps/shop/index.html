@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>shop</title><style>
+body { margin: 0; padding: 32px; background: #ffffff; color: #1f2937; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+.btn { font: inherit; border: 0; padding: 8px 16px; } .btn-dark { background: #1f2937; color: #ffffff; }
+</style></head>
+<body><h1>Lamps</h1>
+<!-- a black button is not a switch for the dark mode -->
+<button class="btn btn-dark">Buy now</button> <button class="btn btn-dark btn-lg">Get started</button> <button class="theme-btn">Look around</button> <button id="night-lamp">Take the night lamp</button> <button>Dark chocolate</button> <button>夜间配送</button> <button>新主题</button>
+<script>for (const b of document.querySelectorAll("button")) b.onclick = () => fetch("/" + b.textContent, {method: "POST"});</script>
+</body></html>

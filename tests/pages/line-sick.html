@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>line</title><link rel="stylesheet" href="base.css">
+<style>
+.card, .note, .ring { border-radius: 12px; padding: 20px; margin: 16px 0; max-width: 420px; }
+.card { border: 1px solid #e5e5ea; }
+:root { --rule: #d9dbe0; }
+.note { border: 1px solid var(--rule); }
+hr { border: 0; border-top: 1px solid #e5e5ea; margin: 24px 0; }
+.columns { display: flex; gap: 16px; }
+.between { width: 1px; background: #e5e5ea; }
+.thin { height: 1px; background: #e5e5ea; }
+.ring { box-shadow: 0 0 0 1px #e5e5ea; }
+</style></head>
+<body>
+<div class="card">A card with a quiet line around it</div>
+<div class="note">Another one, its colour has a name</div>
+<hr>
+<div class="columns"><p>Left</p><i class="between"></i><p>Right</p></div>
+<div class="thin"></div>
+<div class="ring">A border that is written as a shadow</div>
+</body></html>

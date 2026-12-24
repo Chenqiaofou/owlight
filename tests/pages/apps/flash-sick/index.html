@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>app</title><link rel="stylesheet" href="app.css"></head>
+<body>
+<h1>Notes</h1>
+<p>Buy bread and call Robin.</p>
+<button id="t" aria-label="Dark mode">Dark mode</button><script>
+t.onclick = () => { const on = document.documentElement.classList.toggle("dark"); localStorage.setItem("theme", on ? "dark" : "light"); };
+addEventListener("load", () => setTimeout(() => { if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark"); }, 50));  // too late: the page has been drawn
+</script>
+</body></html>

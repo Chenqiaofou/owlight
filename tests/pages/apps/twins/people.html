@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>People</title><style>
+:root { color-scheme: light dark; --page: #ffffff; --text: #1f2937; --line: #cbd0d8; }
+@media (prefers-color-scheme: dark) { :root { --page: #101216; --text: #e8eaee; --line: #3a3f4a; } }
+body { margin: 0; padding: 24px; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+a { color: inherit; }
+.menu { position: absolute; width: 200px; padding: 12px; border: 1px solid var(--line); background: #ffffff; }
+</style></head>
+<body>
+<header><a href="index.html">Orders</a> <a href="people.html">People</a></header>
+<main><h1>People</h1><button onclick="this.nextElementSibling.hidden = !this.nextElementSibling.hidden">More</button><div class="menu" hidden>Write to this person</div></main>
+</body></html>

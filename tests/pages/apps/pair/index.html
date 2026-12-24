@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>pair</title>
+<script>if (localStorage.theme === "dark") document.documentElement.classList.add("dark")</script>
+<link rel="stylesheet" href="app.css">
+<script>const set = dark => { document.documentElement.classList.toggle("dark", dark); localStorage.theme = dark ? "dark" : "light"; }</script></head>
+<body>
+<header>
+<button onclick="set(false)"><i class="icon icon-sun"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></i></button>
+<button onclick="set(true)"><i class="icon icon-moon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></i></button>
+</header>
+<main><h1>Letters</h1><p>The newest one is on top.</p><p class="far">This is the oldest letter, far down.</p></main>
+</body></html>

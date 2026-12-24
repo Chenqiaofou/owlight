@@ -1,0 +1,12 @@
+{
+  "name": "owlight",
+  "description": "Fixes the dark mode of your app, or adds one.",
+  "owner": { "name": "Chenqiaofou" },
+  "plugins": [
+    {
+      "name": "owlight",
+      "source": "./",
+      "description": "Say one sentence. A script measures what nobody can see in the dark, your agent mends it, and the script looks again."
+    }
+  ]
+}

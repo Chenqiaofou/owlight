@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Dark mode, before and after</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--soft:#6e6e73;--line:#0000001a;--accent:#0071e3;--pill:#0000000d;--on:#fff;--bad:#ff3b30;--good:#248a3d}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--soft:#a1a1a6;--line:#ffffff24;--accent:#2997ff;--pill:#ffffff1a;--on:#48484a;--bad:#ff6961;--good:#30d158}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1120px;margin:0 auto;padding:56px 24px 96px}h1{font-size:clamp(32px,5vw,52px);line-height:1.08;letter-spacing:-.022em;font-weight:700;margin:0 0 10px;text-align:center;text-wrap:balance}
+.sum{text-align:center;color:var(--soft);margin:0 0 32px;font-size:19px}.sum b{color:var(--text);font-weight:600}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 16px;flex-wrap:wrap}.seg{display:flex;gap:2px;background:var(--pill);border-radius:11px;padding:3px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--text);padding:7px 15px;min-height:36px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:background .2s}.seg button[aria-pressed=true]{background:var(--on);box-shadow:0 1px 4px #0002;font-weight:600}
+button:focus-visible,input:focus-visible+.knob,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.stage{position:relative;border-radius:18px;overflow:clip;background:var(--card);box-shadow:0 0 0 1px var(--line),0 18px 50px #0000001f;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.stage img{display:block;width:100%;height:auto;pointer-events:none}.after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x))}.marks{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0);pointer-events:none}
+.mark{position:absolute;border:2px solid #ff453a;border-radius:8px;box-shadow:0 0 0 3px #ff453a33}.mark i{position:absolute;left:-11px;top:-11px;min-width:22px;height:22px;border-radius:11px;background:#ff453a;color:#fff;font:600 12px/22px -apple-system,"Segoe UI",sans-serif;text-align:center;padding:0 5px}
+.cut{position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 .5px #0006,0 0 14px #0005;pointer-events:none}.hold{position:sticky;top:calc(50vh - 22px);height:44px;margin-top:min(26vh,240px)}
+.knob{position:absolute;left:-21px;width:44px;height:44px;border-radius:50%;background:#ffffffeb;box-shadow:0 2px 12px #0006;display:grid;place-items:center;color:#1d1d1f}.stage input{position:absolute;opacity:0;width:1px;height:1px}
+.tag{position:absolute;top:9px;padding:3px 11px;border-radius:99px;font-size:13px;font-weight:600;background:#000000a6;color:#fff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:opacity .2s;pointer-events:none}.tag.l{right:32px;white-space:nowrap}.tag.r{left:32px;white-space:nowrap}
+.note{color:var(--soft);font-size:15px;margin:14px 2px 0;text-align:center}h2{font-size:28px;letter-spacing:-.015em;margin:64px 0 18px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;align-items:start}.card{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);cursor:pointer;border:0;padding:0;width:100%}.crop{aspect-ratio:1/1;background-repeat:no-repeat;position:relative;background-color:#111}.crop span{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:#000000a6;color:#fff}
+.txt{padding:14px 18px 16px}.txt b{display:block;font-weight:600;font-size:16px;line-height:1.3}.txt small{color:var(--soft);font-size:14px}.txt em{font-style:normal;color:var(--good);font-weight:600}.left .txt em{color:var(--bad)}.txt i{font:600 12px/20px -apple-system,"Segoe UI",sans-serif;display:inline-block;min-width:20px;height:20px;border-radius:10px;background:#ff453a;color:#fff;text-align:center;padding:0 5px;margin-right:8px;vertical-align:1px}
+ul{padding-left:22px;color:var(--soft)}ul b{color:var(--text);font-weight:600}.lang{position:absolute;top:16px;left:16px}
+@media (max-width:640px){main{padding:64px 14px 64px}}@media (prefers-reduced-motion:no-preference){.go .after,.go .marks,.go .cut{transition:clip-path 1.1s cubic-bezier(.3,.7,.2,1),left 1.1s cubic-bezier(.3,.7,.2,1)}}
+</style></head><body><div class="seg lang" role="group" aria-label="Language"></div><main><h1></h1><p class="sum"></p>
+<div class="bar"><div class="seg" id="views" role="group"></div><div class="seg" id="theme" role="group"></div></div>
+<div class="stage" id="stage" style="--x:50%"><img class="before" alt=""><div class="after"><img alt=""></div><div class="marks"></div><div class="cut"><div class="hold"><input type="range" min="0" max="100" value="50"><div class="knob"><svg width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 1.5 7 6 12M16 2l4.500 5L16 12"/></svg></div><span class="tag l"></span><span class="tag r"></span></div></div></div><p class="note"></p>
+<section id="fixed"></section><section id="left"></section></main>
+<script>
+const D = /*DATA*/null;
+const T = {en: {h: 'Dark mode, before and after', b: 'Before', a: 'After', dark: 'Dark', light: 'Light', fixed: 'What changed', left: 'Still open', drag: 'Drag the line. The red numbers are what was wrong.', dragL: 'The light theme, before and after. It should look the same.', same: 'light theme unchanged', moved: n => `light theme changed in ${n} place${n > 1 ? 's' : ''}`, sum: (f, n, p) => `<b>${f} of ${n}</b> fixed on ${p} page${p > 1 ? 's' : ''}`, gone: 'no longer on the page', page: 'Page', after: 'after pressing', none: 'Now there is one: the pages below had no dark theme before.'},
+ zh: {h: '深色模式，改前和改后', b: '改前', a: '改后', dark: '深色', light: '浅色', fixed: '改了什么', left: '还没好的', drag: '左右拖动中间的线。红色数字是原来有毛病的地方。', dragL: '浅色的改前和改后，应该看不出区别。', same: '浅色没有变', moved: n => `浅色有 ${n} 处变了`, sum: (f, n, p) => `${p} 个页面，<b>${n} 处毛病修好了 ${f} 处</b>`, gone: '页面上已经没有它了', page: '页面', after: '点开', none: '下面这些页面，原来没有深色模式。'}};
+let lang = /^zh/i.test(navigator.language) ? 'zh' : 'en', view = 0, theme = 'dark';
+const $ = s => document.querySelector(s), stage = $('#stage'), range = $('.stage input'), esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+const pic = k => k === null || k === undefined ? '' : D.pics[k];
+function seg(el, list, on, pick) { el.replaceChildren(...list.map(([k, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', k === on); b.onclick = () => pick(k); return b; })); el.hidden = list.length < 2; }
+const name = v => v.popup ? `${v.page} · ${T[lang].after} “${v.popup}”` : v.page;
+function put(x) { x = Math.max(0, Math.min(100, x)); stage.style.setProperty('--x', x + '%'); range.value = x; $('.tag.l').style.opacity = x < 12 ? 0 : 1; $('.tag.r').style.opacity = x > 88 ? 0 : 1; }
+function crop(k, size, r) { const [w, h] = size, side = Math.min(w, h, Math.max(170, Math.min(420, Math.max(r[2], r[3]) * 1.35))), x = Math.max(0, Math.min(w - side, r[0] + Math.min(r[2], side) / 2 - side / 2)), y = Math.max(0, Math.min(h - side, r[1] + Math.min(r[3], side) / 2 - side / 2)); return `background-image:url(${pic(k)});background-size:${w / side * 100}% auto;background-position:${w > side ? x / (w - side) * 100 : 0}% ${h > side ? y / (h - side) * 100 : 0}%`; }
+function show() {
+  const t = T[lang], v = D.views[view];
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; document.title = $('h1').textContent = t.h;
+  $('.sum').innerHTML = [t.sum(D.fixed.length, D.fixed.length + D.left.length, D.pages), D.light ? t.moved(D.light) : t.same].join(' · ');
+  seg($('.lang'), [['en', 'English'], ['zh', '中文']], lang, k => { lang = k; show(); });
+  seg($('#views'), D.views.map((v, i) => [i, name(v)]), view, k => { view = k; show(); });
+  seg($('#theme'), [['dark', t.dark], ['light', t.light]], theme, k => { theme = k; show(); });
+  const p = v[theme];
+  $('.before').src = pic(p[0]); $('.after img').src = pic(p[1]);
+  stage.style.aspectRatio = `${v.size[0]} / ${Math.max(v.size[1], v.size2[1])}`;
+  $('.before').alt = `${t.b}: ${name(v)}`; $('.after img').alt = `${t.a}: ${name(v)}`;
+  $('.tag.l').textContent = t.b; $('.tag.r').textContent = t.a; range.setAttribute('aria-label', `${t.b} / ${t.a}`);
+  $('.note').textContent = theme === 'dark' ? t.drag : t.dragL;
+  $('.marks').innerHTML = theme === 'dark' ? v.marks.map(m => `<div class="mark" style="left:${(m.r[0] - 4) / v.size[0] * 100}%;top:${(m.r[1] - 4) / Math.max(v.size[1], v.size2[1]) * 100}%;width:${(m.r[2] + 8) / v.size[0] * 100}%;height:${(m.r[3] + 8) / Math.max(v.size[1], v.size2[1]) * 100}%"><i>${m.n}</i></div>`).join('') : '';
+  const card = (f, left) => { const v = D.views[f.view]; return `<div class="card${left ? ' left' : ''}">${v && f.r ? `<button class="pair" type="button" data-v="${f.view}" aria-label="${esc(f[lang])}"><div class="crop" style="${crop(v.dark[0], v.size, f.r)}"><span>${t.b}</span></div><div class="crop" style="${crop(v.dark[1], v.size2, f.r2 || f.r)}"><span>${t.a}</span></div></button>` : ''}<div class="txt"><b>${f.n ? `<i>${f.n}</i>` : ''}${esc(f[lang])}</b><small>${[f.says && `“${esc(f.says)}”`, f.gone ? t.gone : f.from && f.to ? `${f.from}:1 → <em>${f.to}:1</em>` : ''].filter(Boolean).join(' · ')}</small></div></div>`; };
+  for (const [k, l] of [['fixed', D.fixed], ['left', D.left]]) $('#' + k).innerHTML = l.length ? `<h2>${t[k]}</h2><div class="grid">${l.map(f => card(f, k === 'left')).join('')}</div>` : '';
+  document.querySelectorAll('.pair').forEach(b => b.onclick = () => { view = +b.dataset.v; theme = 'dark'; show(); stage.scrollIntoView({behavior: 'smooth', block: 'start'}); });
+}
+const move = e => { const r = stage.getBoundingClientRect(); put((e.clientX - r.left) / r.width * 100); };
+stage.onpointerdown = e => { stage.classList.remove('go'); stage.setPointerCapture(e.pointerId); move(e); range.focus({preventScroll: true}); };
+stage.onpointermove = e => { if (stage.hasPointerCapture(e.pointerId)) move(e); };
+range.oninput = () => { stage.classList.remove('go'); put(+range.value); };
+show(); put(96); stage.classList.add('go'); setTimeout(() => put(50), 500);
+</script></body></html>

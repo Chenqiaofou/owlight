@@ -1,6 +1,6 @@
 {
   "name": "owlight",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Fixes the dark mode of your app, or adds one: it opens every page in a real browser, measures what cannot be seen, names the line, and looks again after the fix.",
   "author": { "name": "Chenqiaofou", "url": "https://github.com/Chenqiaofou" },
   "homepage": "https://github.com/Chenqiaofou/owlight",

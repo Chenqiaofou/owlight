@@ -124,9 +124,9 @@ The light theme looks the same as before.
 
 这几个 Haiku 之前都没见过 owlight。它们做错的、没看懂的地方，都改回脚本里了。这些数字是电脑窗口大小下的。那个 social dashboard 在手机大小的屏幕上还剩一张没有边框的卡片，因为那个 AI 没去看手机尺寸。另外两个开源网页只检查了，没有修。
 
-自动测试里，每一类问题都有一个「坏的」和一个「好的」小页面：坏的必须找到，好的不能乱报，修好后必须判成修好了。测试在 Mac 上用 Python 3.9 和 3.14 跑过。
+自动测试里，每一类问题都有一个「坏的」和一个「好的」小页面：坏的必须找到，好的不能乱报，修好后必须判成修好了。测试在 GitHub 的 Windows 和 Linux 机器上通过（Python 3.9 和最新版），在自己的 Mac 上也通过（Python 3.9 和 3.14）。
 
-**还没试过**：亲手在 Windows 和 Linux 上用，真实项目里的 Next.js、Nuxt、SvelteKit、MUI、Bootstrap、shadcn/ui，以及 Claude 以外的 AI。
+**还没试过**：亲手在 Windows 和 Linux 上用（那里只跑过自动测试），真实项目里的 Next.js、Nuxt、SvelteKit、MUI、Bootstrap、shadcn/ui，以及 Claude 以外的 AI。
 
 ## 它不做什么
 

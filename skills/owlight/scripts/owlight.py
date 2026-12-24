@@ -31,9 +31,9 @@ import judge
 import report
 import source
 import visit
-from browser import Browser, Gone, NotSeen
+from browser import Browser, Gone, NoPicture, NotSeen
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 PORTS = (5173, 3000, 8080, 4321, 8000, 4200, 5000, 3001, 5174, 1234, 8888, 4173, 1313, 9000)
 
 
@@ -107,14 +107,15 @@ def compare(before, now):
             page = pages.get(f['page'])
             if not page: states.append('unseen'); continue
             if any(same(f, g) for g in fresh): states.append('still'); continue
-            t = element(page, f)
+            t, blank = element(page, f), page['dark'].get('blind')
+            if blank and (not t or f['state'] != 'page' and t['state'] != f['state'] or p['kind'] in ('hover', 'focus', 'chosen', 'selection')): states.append('unseen'); continue
             if t:
                 f['rect2'] = [round(v) for v in (t.get('rects') or [f['rect']])[0]]
                 if t['kind'] == 'text': f['after'] = t['m']['c']
                 f['off'] = t['state'] != f['state']
             states.append('fixed' if t or p['kind'] in ('hover', 'focus', 'chosen', 'selection', 'controls') else 'gone')
         p['gone'] = all(s == 'gone' for s in states)
-        out['still' if 'still' in states else 'unseen' if set(states) == {'unseen'} else 'fixed'].append(p)
+        out['still' if 'still' in states else 'unseen' if 'unseen' in states else 'fixed'].append(p)
     old = [f for p in before['problems'] for f in p['found']]
     was = {p['kind'] for p in before['problems']}
     out['new'] = [p for p in now['problems'] if p['sure'] and (not any(same(f, g) for f in p['found'] for g in old) if p['found'] else p['kind'] not in was)]
@@ -229,6 +230,7 @@ def look(a):
     with browser:
         v = visit.Look(browser, project, session=saved_session(project), size=(390, 844) if a.phone else (1280, 800), keep=keep)
         try: how = v.begin(url, a.dark)
+        except NoPicture as e: return only_code(project, f'the page opens, but {e}', a)
         except Gone as e: return stop(f'The page could not be opened: {e}', 'Open it once yourself, or look at what the app prints. Then run this again.')
         first = v.facts['light']
         if first['words'] == 0 and not first['fields']:
@@ -244,6 +246,7 @@ def look(a):
         again = [r['light']['place'] for r in before['results']] if before and not a.pages else []
         if before: v.parts = {(r['label'], s) for r in before['results'] for s in r['dark']['shots'] if s.startswith('part')}
         results, failed, rest = v.tour(url, max(a.most, len(again)), [p for p in (a.pages or '').split(',') if p], a.workers, a.press, again)
+        if not results and v.unseen: return only_code(project, 'the pages open, but the browser gives no picture of them', a)
         if not results: return stop('No page could be looked at.', *[f'  {k}: {w}' for k, w in failed.items()])
         facts = v.facts
         facts['page'] = results[0]['dark']['page']['colour'] if results[0].get('dark') else None
@@ -276,7 +279,7 @@ def look(a):
         else: made = False
         (store / 'before.json').write_text(json.dumps(before or state), encoding='utf-8')
         blocked = v.blocked
-    return tell(a, project, facts, how, state, diff, dict(sheet=sheet if seen else None, page=folder / 'before-after.html' if made else None, failed=failed, rest=rest, blocked=blocked, seconds=time.time() - began, before=before, url=url, left=len(leave)))
+    return tell(a, project, facts, how, state, diff, dict(sheet=sheet if seen else None, page=folder / 'before-after.html' if made else None, failed={k: w for k, w in failed.items() if k not in v.unseen}, blind=blind(v.unseen, results), rest=rest, blocked=blocked, seconds=time.time() - began, before=before, url=url, left=len(leave)))
 
 
 def boot(how, project):
@@ -295,13 +298,19 @@ def boot(how, project):
     return f'set the theme before the page is drawn, with a small script in <head>, before the CSS: `<script>try{{if({test})' + '{' + put + '}' + '}catch(e){}</script>`' + (' (and let the CSS listen to <html> instead of <body>, which does not exist yet at that moment)' if on == 'body' else '') + '. Then make sure that the app does not take it off again when it starts' + (': `useState(() => document.documentElement.classList.contains("dark"))`, not `useState(false)`' if 'react' in project.deps and 'classList' in put and on != 'body' else '')
 
 
+def blind(unseen, results):
+    """What the browser gave no picture of, so nobody can say anything about it."""
+    return unseen + [f'{r["label"]} ({", ".join(r["dark"]["blind"])})' for r in results if r['dark']['blind']]
+
+
 def tell(a, project, facts, how, state, diff, x):
     problems, results = state['problems'], state['results']
     sure, maybe = [p for p in problems if p['sure']], [p for p in problems if not p['sure']]
+    done = 1 if sure else 3 if x['blind'] else 0
     if a.json:
         slim = lambda p: dict(kind=p['kind'], title=hints.title(p)[0], sure=p['sure'], pages=p['pages'], where=hints.places(p, project), now=hints.written(p) if p['found'] else '', fix=p.get('fix') or (hints.fix(p, project, facts, how) if p['found'] or p['kind'] == 'controls' else ''), found=[{k: f.get(k) for k in ('name', 'says', 'c', 'light', 'need', 'fg', 'bg', 'page', 'state')} for f in p['found'][:20]])
-        print(json.dumps(dict(url=state['url'], dark=how, pages=[r['label'] for r in results], problems=[slim(p) for p in sure], unsure=[slim(p) for p in maybe], fixed=[hints.title(p)[0] for p in diff['fixed']] if diff else None, light_changed=diff['light'] if diff else None, picture=x['sheet'] and hints.shown(x['sheet']), before_after=x['page'] and hints.shown(x['page'])), indent=1))
-        return 1 if sure else 0
+        print(json.dumps(dict(url=state['url'], dark=how, pages=[r['label'] for r in results], not_seen=x['blind'], problems=[slim(p) for p in sure], unsure=[slim(p) for p in maybe], fixed=[hints.title(p)[0] for p in diff['fixed']] if diff else None, light_changed=diff['light'] if diff else None, picture=x['sheet'] and hints.shown(x['sheet']), before_after=x['page'] and hints.shown(x['page'])), indent=1))
+        return done
     names = [r['label'] for r in results]
     print(f'Opened {hints.many(len(names), "page")} in the light and in the dark, in {x["seconds"]:.0f} s: {", ".join(names[:12])}')
     opened = list(dict.fromkeys(o['label'] for r in results for o in r['light']['popups']))
@@ -313,7 +322,7 @@ def tell(a, project, facts, how, state, diff, x):
     if diff:
         n = len(diff['fixed']) + len(diff['still'])
         print(f'\nCompared with {x["before"]["when"]}: {len(diff["fixed"])} fixed, {len(diff["still"])} left, {len(diff["new"])} new.')
-        if diff['unseen']: print(f'{hints.many(len(diff["unseen"]), "problem")} could not be checked, because the page was not opened this time.')
+        if diff['unseen']: print(f'{hints.many(len(diff["unseen"]), "problem")} could not be checked, because it was not seen this time.')
         gone = [p for p in diff['fixed'] if p.get('gone')]
         if gone: print(f'{len(gone)} of them only because the element is no longer there: {", ".join(hints.quote(p["found"][0]["says"] or p["found"][0]["name"], 30) for p in gone[:4])}. Is that meant so?')
         if diff['light']:
@@ -342,14 +351,16 @@ def tell(a, project, facts, how, state, diff, x):
     if x['failed']:
         real = {k: w for k, w in x['failed'].items() if 'nothing changes' not in w and 'leads to' not in w and 'not there' not in w}
         if real: print('Not opened: ' + '; '.join(f'{k} ({w[:80]})' for k, w in list(real.items())[:5]))
+    if x['blind']: print(f'NOT SEEN: {"; ".join(x["blind"][:8])}. The browser gave no picture of it, so nothing is said about it. Look again when the computer is less busy, or open it yourself.')
     if x['rest']: print(f'Not looked at yet: {", ".join(x["rest"][:8])}' + (f' and {len(x["rest"]) - 8} more' if len(x['rest']) > 8 else '') + '. Add them with --pages, or raise --most')
     if x['blocked']: print(f'{hints.many(len(x["blocked"]), "request")} that could have changed data {"was" if len(x["blocked"]) == 1 else "were"} stopped while menus were opened.')
     first = results[0]['light']['facts']
     if first['password'] and first['fields'] < 7: print(f'\nThis is a sign-in page. To see what is behind it, let the user sign in once in a window of their own, and never ask for the password:\n  {hints.command("signin", state["url"])}')
-    if a.quiet: return 1 if sure else 0
+    if a.quiet: return done
     again = hints.command('look', a.target or '.', *(['--phone'] if a.phone else []), *(['--project', a.project] if a.project != '.' else []))
     sheet = x['sheet'] and hints.shown(x['sheet'])
     if how['kind'] == 'none': print(hints.next_step(f'add the theme. Read {hints.shown(Path(__file__).resolve().parent.parent / "references/add-dark-mode.md")}, then look again', again))
+    elif x['blind'] and not sure: print(hints.next_step('look again. Not everything was seen, so do not tell the user that it is done', again))
     elif sure:
         print(hints.next_step((f'open {sheet} (the numbers are the ones above), then ' if sheet else '') + 'mend the causes, first the ones that many things share, and look again. It compares with this visit', again))
     else:
@@ -357,7 +368,7 @@ def tell(a, project, facts, how, state, diff, x):
         print('  Only colours are measured. Whether something is ugly, or in the wrong place, only the picture shows.')
         if not a.phone and x['page']: print(f'  On phones the layout may differ. To check that too: {again} --phone')
     if sheet: print('If you cannot see pictures, go by the list, and tell the user that nobody has looked at the result.')
-    return 1 if sure else 0
+    return done
 
 
 def none_yet(project, results, facts):

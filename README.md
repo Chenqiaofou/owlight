@@ -128,9 +128,9 @@ The light theme looks the same as before.
 
 The Haiku agents had never seen owlight before. What they got wrong or did not understand went back into the script. The numbers are for a desktop window. On the screen of a phone, one card without a border was still left in the social dashboard, because that agent did not look there. Two more open source pages were only looked at, not mended.
 
-The tests have every kind of fault once ill and once healthy: it has to be found, nothing else may be reported, and after the repair it has to be judged as mended. They ran on a Mac, with Python 3.9 and 3.14.
+The tests have every kind of fault once ill and once healthy: it has to be found, nothing else may be reported, and after the repair it has to be judged as mended. They pass on Windows and Linux, on the machines of GitHub, with Python 3.9 and the newest one, and on a Mac here, with Python 3.9 and 3.14.
 
-**Not tried yet**: Windows and Linux by hand, Next.js, Nuxt, SvelteKit, MUI, Bootstrap and shadcn/ui in a real project, and agents other than Claude.
+**Not tried yet**: Windows and Linux by hand (only the tests ran there), Next.js, Nuxt, SvelteKit, MUI, Bootstrap and shadcn/ui in a real project, and agents other than Claude.
 
 ## What it does not do
 

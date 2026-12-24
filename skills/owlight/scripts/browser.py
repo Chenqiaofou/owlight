@@ -4,6 +4,7 @@ A browser that nobody sees, with a new empty profile that is deleted afterwards:
 settings are never touched.
 """
 import base64
+import contextlib
 import json
 import os
 import shutil
@@ -23,6 +24,14 @@ class NotSeen(Exception):
 
 class Gone(Exception):
     """A page did not open, or closed itself."""
+
+
+class NoAnswer(Gone):
+    """The page is there, but it says nothing."""
+
+
+class NoPicture(Gone):
+    """The page works, but the browser does not draw it."""
 
 
 def find_browser():
@@ -117,7 +126,7 @@ class Wire:
         mine, until = self.tell(method, **params), time.monotonic() + wait
         while True:
             try: m = json.loads(self.ws.recv(until))
-            except socket.timeout: raise Gone(f'no answer to {method} in {wait} s') from None
+            except socket.timeout: raise NoAnswer(f'no answer to {method} in {wait} s') from None
             if m.get('id') == mine:
                 if 'error' in m: raise Gone(f'{method}: {m["error"].get("message")}')
                 return m.get('result', {})
@@ -151,6 +160,7 @@ class Tab(Wire):
 
     def __init__(self, browser, context=None, size=(1280, 800)):
         extra = dict(browserContextId=context) if context else {}
+        if not browser.visible: extra['newWindow'] = True  # of several tabs in one window only the front one is drawn (Windows, Linux): no picture of the others ever arrives
         with browser.lock: target = browser.wire.ask('Target.createTarget', url='about:blank', **extra)['targetId']
         super().__init__(browser.port, f'/devtools/page/{target}')
         self.browser, self.target, self.loaded, self.flying, self.blocked, self.size, self.status, self.main, self.errors = browser, target, False, {}, [], size, 0, None, []
@@ -233,7 +243,18 @@ class Tab(Wire):
         if clip: p['clip'] = dict(zip(('x', 'y', 'width', 'height'), clip), scale=scale)
         elif scale != 1: p['clip'] = dict(x=0, y=0, width=self.size[0], height=self.size[1], scale=scale)
         if beyond: p['captureBeyondViewport'] = True
-        return self.ask('Page.captureScreenshot', wait=40, **p)['data']
+        b, wait = self.browser, self.browser.patience * (2.5 if beyond else 1)
+        for again in (False, True):
+            if b.missed >= 4: break  # four in a row: this browser draws nothing, more waiting does not help
+            with b.turn if again or b.careful else contextlib.nullcontext():  # after the first miss, one at a time
+                try:
+                    self.ask('Page.bringToFront', wait=wait)
+                    data = self.ask('Page.captureScreenshot', wait=wait, **p)['data']
+                    b.missed = 0
+                    return data
+                except NoAnswer: b.careful = True
+        b.missed += 1
+        raise NoPicture('the browser gives no picture of it')
 
     def node(self, code):
         """The number the browser has for an element, so that its CSS can be asked for."""
@@ -262,12 +283,15 @@ class Tab(Wire):
 
 
 class Browser:
+    patience = 8  # seconds for one picture. It takes a twentieth of a second, and on a very slow computer one
+
     def __init__(self, visible=False, url='about:blank'):
+        self.visible, self.turn, self.careful, self.missed = visible, threading.Lock(), False, 0
         exe = find_browser()
         if not exe: raise NotSeen('there is no Chrome, Chromium or Edge here. If there is one in an unusual place, set CHROME to its path')
         self.folder, self.proc, self.lock, self.wire = tempfile.mkdtemp(prefix='owlight-'), None, threading.Lock(), None
         flags = ['--remote-debugging-port=0', f'--user-data-dir={self.folder}', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--mute-audio',
-                 '--disable-background-networking', '--disable-component-update', '--force-color-profile=srgb', '--disable-features=Translate,MediaRouter,OptimizationHints,AutoDeElevate', '--password-store=basic', '--use-mock-keychain']
+                 '--disable-background-networking', '--disable-component-update', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-color-profile=srgb', '--disable-features=CalculateNativeWinOcclusion,Translate,MediaRouter,OptimizationHints,AutoDeElevate', '--password-store=basic', '--use-mock-keychain']
         if not visible: flags += ['--headless=new', '--hide-scrollbars', '--window-size=1280,800', '--force-device-scale-factor=1']
         root = hasattr(os, 'geteuid') and os.geteuid() == 0  # a container: Chrome wants to hear this there
         why = ''

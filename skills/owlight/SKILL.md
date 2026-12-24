@@ -30,7 +30,7 @@ Do this **before you change anything**. The first visit is the "before" that all
 - If it says how the app turns dark and that is wrong, tell it: `--dark "click:Appearance"`, `--dark class:dark` or `--dark attr:data-theme=dark`.
 - Pages it could not find: `--pages /,/settings,/orders/3`. A window that only one button opens: `--press "Add task"`.
 - A sign-in page: never ask for the password. `signin` opens a window where the user signs in by hand.
-- It ends with "NOT SEEN" if there is no browser, or if a sandbox stops it. Try once more outside the sandbox. If that is not possible, work from the list it makes of the code, and tell the user that nobody has opened the pages.
+- It says "NOT SEEN" if there is no browser, if a sandbox stops it, or if the browser gave no picture of a page. Try once more outside the sandbox. If that is not possible, work from the list it makes of the code, and tell the user that nobody has opened the pages.
 
 ## 2. Mend the causes, not the places
 

@@ -8,7 +8,7 @@ import urllib.parse
 from pathlib import Path
 
 import judge
-from browser import Browser, Gone, Tab
+from browser import Browser, Gone, NoPicture, Tab
 
 HERE = Path(__file__).resolve().parent
 PAGE, EYE = (HERE / 'page.js').read_text(encoding='utf-8'), (HERE / 'eye.js').read_text(encoding='utf-8')
@@ -48,6 +48,7 @@ class Look:
         self.b, self.project, self.say, self.size, self.keep = browser, project, say, size, keep
         self.contexts = dict(light=browser.context(), dark=browser.context())
         self.how, self.session, self.lock, self.opened, self.blocked = None, session, threading.Lock(), set(), []
+        self.pressed, self.unseen = {}, []  # what was opened on which page; the pages without a picture
         self.sheets, self.parts = {}, set()  # parts further down that the last visit has pictures of
 
     # ------------------------------------------------------------ tabs
@@ -258,11 +259,15 @@ class Look:
         for t, m in zip(items, eye.js(f'eye.measure({json.dumps(slim)})', wait=60)): t['m'] = m
         return items, eye.js('eye.page("none")')
 
-    def scan(self, tab, eye, place, light=None):
-        """One place in one theme. With `light`, what was seen there in the light theme, it also says what is wrong."""
+    def scan(self, tab, eye, place, light=None, last=False):
+        """One place in one theme. With `light`, what was seen there in the light theme, it also says what is wrong.
+
+        When the browser gives no picture, the place is tried again in new tabs. The `last` time, only the part without a
+        picture is left out, and `blind` says which.
+        """
         self.go(tab, place)
         where, dark = tab.js('[location.pathname + location.search + (/^#!?\\//.test(location.hash) ? location.hash : ""), document.title, location.origin]'), tab.theme == 'dark'
-        out = dict(place=place, path=where[0], title=where[1], origin=where[2], status=tab.status, items=[], found=[], alone=[], shots={}, hovers=[], focus=[], chosen=[], popups=[])
+        out = dict(place=place, path=where[0], title=where[1], origin=where[2], status=tab.status, items=[], found=[], alone=[], shots={}, hovers=[], focus=[], chosen=[], popups=[], blind=[])
         out['links'], out['tabs'] = tab.js('__owl.links()'), [] if place.get('tab') else tab.js('__owl.tabs()')
         facts = tab.js('__owl.theme()')
         out['facts'] = {k: facts[k] for k in ('canvas', 'scheme', 'native', 'password', 'fields', 'words')}
@@ -286,8 +291,23 @@ class Look:
             out['items'] += [self.slim(t) for t in fresh]
             return page
 
+        def part(name, do):
+            if light and name in light['blind']: out['blind'].append(name); return  # nothing to compare it with
+            try: do()
+            except NoPicture:
+                if not last: raise
+                out['blind'].append(name)
+                tab.js('__owl.free();scrollTo(0,0)')
+
         out['page'] = take('page')
-        if not place.get('phone'): self.states(tab, eye, out, light)
+        if not place.get('phone'): part('pointed at or focused', lambda: self.states(tab, eye, out, light))
+        part('further down', lambda: self.down(tab, out, place, light, take, cut, done))
+        self.picture(tab, out, 'page', whole=True)
+        part('menus and windows', lambda: self.popups(tab, eye, out, place, light, take, last))
+        return out
+
+    def down(self, tab, out, place, light, take, cut, done):
+        """What can only be seen after scrolling."""
         for n, s in enumerate(tab.js('__owl.scrollers()')):
             y, step = 0, 0
             while y + s['view'] < s['tall'] - 20 and step < 7:
@@ -302,9 +322,6 @@ class Look:
             at = tab.js(f'__owl.centre({i})')
             if at: take('page', [i], at, True)
         if cut: tab.js('scrollTo(0,0)')
-        self.picture(tab, out, 'page', whole=True)
-        self.popups(tab, eye, out, place, light, take)
-        return out
 
     def slim(self, t):
         return {k: v for k, v in t.items() if k not in ('lost', 'nested', 'icons', 'src') or k == 'src' and len(v) < 200}
@@ -398,9 +415,14 @@ class Look:
         some = tab.js('__owl.focusable()')
         if some:
             before = tab.shot()
-            for t in some: self.force(tab, t['id'], 'focus', 'focus-visible')
-            tab.js('__owl.hide("")')
-            eye.js(f'eye.load({json.dumps(dict(calm=before, focus=tab.shot()))})')
+            try:
+                for t in some: self.force(tab, t['id'], 'focus', 'focus-visible')
+                tab.js('__owl.hide("")')
+                after = tab.shot()
+            except NoPicture:
+                for t in some: self.force(tab, t['id'])
+                raise
+            eye.js(f'eye.load({json.dumps(dict(calm=before, focus=after))})')
             for t, m in zip(some, eye.js(f'eye.change("calm","focus",{json.dumps([t["rect"] for t in some])})')): t.update(m)
             out['focus'] = some
             if dark:
@@ -416,7 +438,7 @@ class Look:
 
     # ------------------------------------------------------------ menus, windows, tips
 
-    def popups(self, tab, eye, out, place, light, take):
+    def popups(self, tab, eye, out, place, light, take, last):
         extra = place.get('press')
         if light: todo = light['popups']
         else:
@@ -426,6 +448,7 @@ class Look:
                     same = (o['label'], o['key'], o['hover'], '' if o['shared'] else place['label'])
                     if same in self.opened: continue  # seen on another page. Only in the shared frame: in the content the same word can open something else
                     self.opened.add(same)
+                    self.pressed.setdefault(place['label'], set()).add(same)
                 todo.append(o)
         for o in todo[:12 if light else 9]:
             try:
@@ -456,7 +479,10 @@ class Look:
                 tab.key('Escape', 27); tab.hover(1, 1); tab.listen(.25)
                 gone = f'!{json.dumps(got["ids"])}.some(i=>{{const e=__owl.els[i];return e.isConnected&&e.checkVisibility({{visibilityProperty:true,opacityProperty:true}})&&e.getBoundingClientRect().width>8}})'
                 if not tab.js(gone): self.go(tab, place)
-            except Gone:
+            except Gone as e:
+                if isinstance(e, NoPicture):
+                    if not last: raise
+                    if 'menus and windows' not in out['blind']: out['blind'].append('menus and windows')
                 try: self.go(tab, place)
                 except Gone: break
             finally:
@@ -474,12 +500,19 @@ class Look:
         w, h = self.size
         if whole: h = min(2600, max(h, tab.js('(document.scrollingElement||document.documentElement).scrollHeight')))
         x, y = (0, 0) if whole else tab.js('[scrollX,scrollY]')
-        data = tab.shot(clip=(x, y, w, h), scale=1.5, fmt='webp', quality=82, beyond=h > self.size[1])
-        tab.js('__owl.free()')
+        try: data = tab.shot(clip=(x, y, w, h), scale=1.5, fmt='webp', quality=82, beyond=h > self.size[1])
+        except NoPicture: return  # what was measured counts without it
+        finally: tab.js('__owl.free()')
         out['shots'][state] = self.keep(data, tab.theme)
         out.setdefault('sizes', {})[state] = [w, h]
 
     # ------------------------------------------------------------ all pages, several at once
+
+    def renew(self, tabs, label=None):
+        """New tabs for ones that give no picture. What was opened on this page may be opened again."""
+        for t in tabs: t.close()
+        with self.lock: self.opened -= self.pressed.pop(label, set())
+        return self.tab('light'), self.tab('dark')
 
     def tour(self, url, most=12, pages=(), workers=3, press=None, again=()):
         """Every page that can be reached. Returns the pages in the order they were found, and the ones left out."""
@@ -514,9 +547,12 @@ class Look:
                     place = queue.pop(0)
                     order.append(place)
                     busy[0] += 1
+                label, last = place['label'], False
                 try:
-                    light = self.scan(tabs[0], eye, place)
-                    label = place['label']
+                    try: light = self.scan(tabs[0], eye, place)
+                    except NoPicture:
+                        tabs, last = self.renew(tabs, label), True
+                        light = self.scan(tabs[0], eye, place, last=True)
                     if light['status'] >= 400 and len(order) > 1: raise Gone(f'it answers {light["status"]}')
                     if light['path'] != short(place['url']) and re.sub(r'/index\.html?$', '/', light['path']) in seen and not place.get('tab'): raise Gone(f'it leads to {light["path"]}')
                     with gate:
@@ -525,11 +561,16 @@ class Look:
                             if len(order) == 1 or light['path'] == short(url):
                                 for t in light['tabs']: add(dict(url=place['url'], tab=t), f'{label} > {t["label"]}')
                         gate.notify_all()
-                    dark = self.scan(tabs[1], eye, place, light)
+                    try: dark = self.scan(tabs[1], eye, place, light, last)
+                    except NoPicture:
+                        if last: raise
+                        tabs = self.renew(tabs)
+                        dark = self.scan(tabs[1], eye, place, light, True)
                     results[label] = dict(label=label, light=light, dark=dark)
                     self.say(f'  {label}')
                 except (Gone, OSError) as e:
-                    failed[place['label']] = str(e)
+                    failed[label] = str(e)
+                    if isinstance(e, NoPicture): self.unseen.append(label)
                     try: tabs[0].js('1'); tabs[1].js('1'); eye.js('1')
                     except (Gone, OSError):
                         try: tabs, eye = (self.tab('light'), self.tab('dark')), self.eye()

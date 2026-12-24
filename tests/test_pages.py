@@ -129,6 +129,96 @@ def run(folder, *more, target='.', do='look'):
 
 
 @unittest.skipUnless(browser.find_browser(), 'no browser here')
+class Pictures(unittest.TestCase):
+    """Windows and Linux draw only the front tab of a window. A picture of another one never arrived, and the visit hung."""
+
+    def setUp(self): self.tmp, self.ask = Path(tempfile.mkdtemp(prefix='owlight test ')), browser.Tab.ask
+    def tearDown(self): browser.Tab.ask = self.ask; shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def no_picture(self, when):
+        """A browser that does not draw: when(address, how many pictures were asked for there) says which."""
+        real, asked = self.ask, {}
+
+        def ask(tab, method, wait=30, **more):
+            if method == 'Page.captureScreenshot':
+                at = real(tab, 'Runtime.evaluate', expression='location.pathname', returnByValue=True)['result']['value']
+                asked[at] = asked.get(at, 0) + 1
+                if when(at, asked[at]): raise browser.NoAnswer('no answer')
+            return real(tab, method, wait, **more)
+        browser.Tab.ask = ask
+        return asked
+
+    def test_a_window_for_every_tab(self):
+        colours, seen, went = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff'], {}, []
+        with browser.Browser() as b:
+            c, more = b.context(), b.context()
+            tabs = [browser.Tab(b, c) for _ in colours]
+            windows = {b.ask('Browser.getWindowForTarget', targetId=t.target)['windowId'] for t in tabs}
+            self.assertEqual(len(windows), len(tabs), 'two tabs in one window: only one of them is drawn')
+            eye = browser.Tab(b)
+
+            def work(n, t):
+                try:
+                    t.js(f'document.body.style.background="{colours[n]}"')
+                    for _ in range(5): seen[n] = t.shot(clip=(10, 10, 4, 4))
+                except browser.Gone as e: went.append(str(e))
+            threads = [threading.Thread(target=work, args=x) for x in enumerate(tabs)]
+            for t in threads: t.start()
+            late = [browser.Tab(b, more) for _ in range(2)]  # a tab that is opened meanwhile takes the front
+            for t in threads: t.join()
+            self.assertEqual((went, b.careful, len(late)), ([], False, 2))
+            for n, data in seen.items():
+                got = eye.js('(async()=>{const i=new Image();i.src="data:image/png;base64,%s";await i.decode();const c=new OffscreenCanvas(1,1).getContext("2d");c.drawImage(i,0,0);return[...c.getImageData(0,0,1,1).data].slice(0,3)})()' % data)
+                self.assertEqual('#%02x%02x%02x' % tuple(got), colours[n])
+
+    def app(self):
+        for f in (HERE / 'pages/apps/lines').iterdir(): shutil.copy(f, self.tmp)
+        return self.tmp
+
+    def test_one_picture_that_does_not_come(self):
+        self.no_picture(lambda at, n: at == '/account.html' and n in (2, 3))  # both tries, so new tabs are needed
+        code, said = run(self.app())
+        self.assertEqual(code, 1, said)
+        self.assertIn('Opened 2 pages', said)
+        self.assertNotIn('NOT SEEN', said)
+        self.assertIn('Also opened what is behind "More"', said)
+
+    def test_a_page_without_pictures(self):
+        """The other pages are still judged, and nobody is told that all is well."""
+        self.no_picture(lambda at, n: at == '/account.html')
+        code, said = run(self.app())
+        self.assertEqual(code, 1, said)
+        self.assertIn('NOT SEEN: /account.html.', said)
+        self.assertIn('Text that is hard to read', said)
+        self.assertNotIn('Not opened', said)
+
+    def test_a_part_without_pictures(self):
+        """What could not be seen the second time is not called mended."""
+        at = self.tmp
+        for f in (HERE / 'pages/apps/lines').iterdir(): shutil.copy(f, at)
+        code, said = run(at)
+        self.assertRegex(said, r'A block that stays light: <div#menu>')
+        real = visit.Look.measure
+
+        def measure(look, tab, eye, roots=None):
+            if roots and tab.js('getComputedStyle(document.querySelector("#menu")||document.body).display!=="none"') and tab.js('location.pathname') != '/account.html': raise browser.NoPicture('the browser gives no picture of it')
+            return real(look, tab, eye, roots)
+        visit.Look.measure = measure
+        try: code, said = run(at)
+        finally: visit.Look.measure = real
+        self.assertEqual(code, 1, said)
+        self.assertIn('NOT SEEN: / (menus and windows).', said)
+        self.assertIn('could not be checked, because it was not seen this time', said)
+        self.assertRegex(said, r'0 fixed, \d+ left, 0 new')
+
+    def test_no_pictures_at_all(self):
+        self.no_picture(lambda at, n: True)
+        code, said = run(self.app())
+        self.assertEqual(code, 3, said)
+        self.assertIn('NOT SEEN: the page opens, but the browser gives no picture of it', said)
+
+
+@unittest.skipUnless(browser.find_browser(), 'no browser here')
 class Apps(unittest.TestCase):
     """Whole visits: the first, and the one after the changes."""
 

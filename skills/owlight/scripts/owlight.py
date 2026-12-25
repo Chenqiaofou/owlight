@@ -33,7 +33,7 @@ import source
 import visit
 from browser import Browser, Gone, NoPicture, NotSeen
 
-VERSION = '0.1.1'
+VERSION = '0.1.2'
 PORTS = (5173, 3000, 8080, 4321, 8000, 4200, 5000, 3001, 5174, 1234, 8888, 4173, 1313, 9000)
 
 

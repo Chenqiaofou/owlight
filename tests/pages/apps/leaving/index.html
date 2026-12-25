@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>leaving</title><style>
+:root { color-scheme: light dark; } body { background: light-dark(#fff, #111318); color: light-dark(#1f2937, #e5e7eb); font: 16px/1.5 system-ui, sans-serif; padding: 32px; }
+a { color: inherit; } button { font: inherit; }
+</style></head>
+<body><h1>Orders</h1>
+<!-- the addresses do not say what they do. Only the words, the icon and the attributes say it -->
+<p><a href="/session/end">Sign out</a> <a href="/bye.html?x=1">Log off</a> <a href="/bye.html?x=2">退出登录</a> <a href="/bye.html?action=logout">Ada</a></p>
+<p><a href="/bye.html?x=3" aria-label="Account"><svg class="lucide lucide-log-out" width="20" height="20"><circle cx="10" cy="10" r="8" fill="currentColor"/></svg></a> <a href="/bye.html?x=4" data-method="delete">Order 5</a></p>
+<nav><button data-does="leave">登出</button> <button data-does="off">Log off</button></nav>
+<p><a href="/offers.html">Blog offers</a></p>
+<script>for (const b of document.querySelectorAll("[data-does]")) b.onclick = () => fetch("/" + b.dataset.does, {method: "POST"}).catch(() => 0);</script>
+</body></html>

@@ -4,7 +4,7 @@ description: Fix the dark mode of a web app, or add one. A script opens every pa
 license: MIT
 compatibility: Python 3.9 or newer, standard library only. Chrome, Chromium or Edge to look at the pages.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # owlight

@@ -96,13 +96,14 @@ class Server:
     """A small server that notes what was asked of it, and can be slow with pictures."""
 
     def __init__(self, folder, slow=0):
-        asked = self.asked = []
+        asked, got = self.asked, self.got = [], []  # what would have changed something, and what was only opened
 
         class Handler(SimpleHTTPRequestHandler):
             def __init__(self, *a): super().__init__(*a, directory=str(folder))
             def log_message(self, *a): pass
 
             def do_GET(self):
+                got.append(self.path)
                 if self.path.endswith('.svg'): time.sleep(slow)
                 try: super().do_GET()
                 except OSError: pass
@@ -361,6 +362,32 @@ class Apps(unittest.TestCase):
             self.assertEqual((code, s.asked), (0, []), said)
             self.assertIn('2 requests that could have changed data were stopped', said)  # the menu, once in the light and once in the dark, and nothing else
             self.assertIn('Also opened what is behind "More".', said)
+
+    def test_nobody_is_signed_out(self):
+        """A link is opened, not pressed, so nothing stops it. `/session/end` was opened once, although it said "Sign out"."""
+        with Server(HERE / 'pages/apps/leaving') as s:
+            code, said = run(self.tmp, target=s.url)
+            self.assertEqual((s.asked, sorted(set(s.got) - {'/favicon.ico'})), ([], ['/', '/offers.html']), said)
+            self.assertIn('Opened 2 pages', said)
+
+    def test_which_links_are_followed(self):
+        leave = ['Sign out', 'Log out', 'Log-out', 'LOGOUT', 'Signout', 'Sign off', 'Log off', 'Log me out', 'Sign out of all devices', 'Ada Lovelace Sign out', 'End session', 'Delete', 'Delete my account', 'Remove', 'Unsubscribe', 'Deactivate', 'Cancel subscription', 'Cancel my plan',
+                 'Close account', 'Disconnect', 'Revoke', 'Empty cart', 'Clear history', 'Leave team', '退出', '退出登录', '登出', '注销账号', '删除', '移除', '取消订阅', '退订', '停用', '关闭账号', '解除绑定', '清空', 'Abmelden', 'Se déconnecter', 'Cerrar sesión', 'ログアウト', '로그아웃']
+        to = ['/logout', '/log_out', '/users/sign_out', '/auth/signOut', '/logoff.php', '/end-session', '/session/end', '/posts/5/delete', '/cart/remove/5', '/account/deactivate', '/me?action=logout', '/me?logout=1']
+        fine = ['Blog offers', 'Design outline', 'Catalog outdoor', 'Signage', 'Login', 'Sign in', 'Sign up', 'Checkout', 'Logs', 'Recently deleted', 'Removed items', 'Undelete', 'Weekend sessions', 'Sessions', 'Subscription', 'Subscriptions and plans', 'Cancel', 'Cancellation policy', 'Reset password',
+                'How to delete your account', 'How do I sign out?', 'Leave feedback', 'Disconnected devices', 'Clear skies', 'Accounts', '最近删除', '已删除', '如何注销账号', '停用词', '订阅', '登录', '会话']
+        go = ['/blog-outline', '/design-offers', '/changelog', '/catalog/outdoor', '/sessions', '/weekend-session', '/removed-items', '/signin', '/subscription/plans', '/me?sort=login', '/half%?x=100%']
+        links = [(t, f'/a{n}') for n, t in enumerate(leave)] + [('Page', h) for h in to], [(t, f'/b{n}') for n, t in enumerate(fine)] + [('Page', h) for h in go]
+        html = '<!doctype html><meta charset="utf-8"><title>x</title><nav>' + ''.join(f'<button>{t}</button>' for t in leave) + '</nav>' + ''.join(f'<p><a href="{h}">{t}</a></p>' for some in links for t, h in some)
+        (self.tmp / 'index.html').write_text(html, encoding='utf-8')
+        with Server(self.tmp) as s, browser.Browser() as b:
+            t = browser.Tab(b)
+            t.open(s.url)
+            t.js(visit.PAGE + ';1')
+            followed = {h for h, _ in t.js('__owl.links()')}
+            self.assertEqual([x for x in links[0] if x[1] in followed], [], 'these must be left alone')
+            self.assertEqual([x for x in links[1] if x[1] not in followed], [], 'these are pages like any other')
+            self.assertEqual(t.js('[...document.querySelectorAll("nav button")].filter(b=>!__owl.risky(b)).map(b=>b.textContent)'), [])
 
     def test_a_black_button_is_not_a_switch(self):
         with Server(HERE / 'pages/apps/shop') as s:

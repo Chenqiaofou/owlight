@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>making</title><style>
+:root { color-scheme: light dark; } body { background: light-dark(#fff, #111318); color: light-dark(#1f2937, #e5e7eb); font: 16px/1.5 system-ui, sans-serif; padding: 32px; }
+a { color: inherit; } button { font: inherit; color: inherit; background: light-dark(#eef0f3, #23262e); border: 0; border-radius: 8px; padding: 8px 12px; }
+.sync, .draft { color: #1f2937; }
+.box { position: fixed; inset: 200px 200px auto; padding: 24px; background: light-dark(#fff, #1b1e26); border: 1px solid light-dark(#8a8f98, #6b7280); }
+</style></head>
+<body>
+<nav><button data-view="All the orders of this week">Orders</button> <button data-view="What came in this week">New arrivals</button> <button data-view="When it was synced">Sync history</button>
+<button aria-expanded="false" onclick="more.hidden = !more.hidden">Products</button> <span id="more" hidden>Lamps and chairs</span></nav>
+<div role="tablist"><button role="tab" aria-selected="true">Top</button> <button role="tab" data-view="The newest letters">New</button></div>
+<!-- these make something, or start something. "Sync" cannot be read in the dark, and neither can what "New chat" opens -->
+<aside><button data-does="chat">New chat</button> <button class="sync" data-does="sync">Sync</button> <button data-does="plus">+</button> <button data-does="signed">签到</button> <button data-does="share">Share</button> <button data-does="bin">🗑️</button></aside>
+<div class="box" id="box" hidden><p class="draft">Whom do you want to write to?</p></div>
+<main><h1 id="v">Home</h1>
+<p><a href="/bye.html?x=1"><i class="fa fa-trash">&#xf1f8;</i></a> <a href="/bye.html?x=2">🗑️</a> <a href="/bye.html?x=3"><svg class="lucide lucide-trash-2" width="20" height="20"><circle cx="10" cy="10" r="8" fill="currentColor"/></svg></a></p>
+<p><a href="/trash/"><svg class="lucide lucide-trash" width="20" height="20"><circle cx="10" cy="10" r="8" fill="currentColor"/></svg></a></p></main>
+<script>
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { v.textContent = b.dataset.view; };
+for (const b of document.querySelectorAll('[data-does]')) b.onclick = () => { fetch('/' + b.dataset.does, {method: 'POST'}).catch(() => 0); if (b.dataset.does === 'chat') box.hidden = false; };
+addEventListener('keydown', e => { if (e.key === 'Escape') box.hidden = true; });
+</script></body></html>

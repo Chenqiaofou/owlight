@@ -49,6 +49,7 @@ class Look:
         self.contexts = dict(light=browser.context(), dark=browser.context())
         self.how, self.session, self.lock, self.opened, self.blocked = None, session, threading.Lock(), set(), []
         self.pressed, self.unseen = {}, []  # what was opened on which page; the pages without a picture
+        self.missed = []  # the same, as places, to look at them the next time
         self.sheets, self.parts = {}, set()  # parts further down that the last visit has pictures of
 
     # ------------------------------------------------------------ tabs
@@ -268,7 +269,7 @@ class Look:
         self.go(tab, place)
         where, dark = tab.js('[location.pathname + location.search + (/^#!?\\//.test(location.hash) ? location.hash : ""), document.title, location.origin]'), tab.theme == 'dark'
         out = dict(place=place, path=where[0], title=where[1], origin=where[2], status=tab.status, items=[], found=[], alone=[], shots={}, hovers=[], focus=[], chosen=[], popups=[], blind=[])
-        out['links'], out['tabs'] = tab.js('__owl.links()'), [] if place.get('tab') else tab.js('__owl.tabs()')
+        out['links'], out['tabs'], out['unpressed'] = tab.js('__owl.links()'), [] if place.get('tab') else tab.js('__owl.tabs()'), tab.js('__owl.unpressed()')
         facts = tab.js('__owl.theme()')
         out['facts'] = {k: facts[k] for k in ('canvas', 'scheme', 'native', 'password', 'fields', 'words')}
         twin = judge.Light(light and light['items'])
@@ -514,11 +515,15 @@ class Look:
         with self.lock: self.opened -= self.pressed.pop(label, set())
         return self.tab('light'), self.tab('dark')
 
-    def tour(self, url, most=12, pages=(), workers=3, press=None, again=()):
-        """Every page that can be reached. Returns the pages in the order they were found, and the ones left out."""
+    def tour(self, url, most=12, pages=(), workers=3, press=None, again=(), known=(), more=False):
+        """Every page that can be reached. Returns the pages in the order they were found, and the ones left out.
+
+        again: the places of the last visit. Then only these, and what else is there is only named, unless `more` is wanted.
+        known: what could not be opened then.
+        """
         origin = urllib.parse.urlparse(url)
         base = f'{origin.scheme}://{origin.netloc}'
-        queue, seen, kinds, results, failed, busy = [], {}, {}, {}, {}, [0]
+        queue, later, seen, kinds, results, failed, busy = [], [], {k: None for k in known}, {}, {}, {}, [0]
         gate = threading.Condition()
 
         def add(place, label, sure=False):
@@ -526,11 +531,11 @@ class Look:
             key = re.sub(r'/index\.html?$', '/', label)
             shape = re.sub(r'(?<=/)(\d+|[0-9a-f]{8}-[0-9a-f-]{20,}|[0-9a-f]{16,}|[\w-]*\d{4,}[\w-]*)(?=/|$|\?)', ':id', label.split('?')[0])
             parent = shape.rsplit('/', 1)[0]
-            if key in seen or not sure and (kinds.get(shape) or parent.count('/') and kinds.get('in ' + parent, 0) >= 3): return
+            if seen.get(key) or not sure and (key in seen or kinds.get(shape) or parent.count('/') and kinds.get('in ' + parent, 0) >= 3): return
             seen[key] = place
             kinds[shape] = kinds.get(shape, 0) + 1
             kinds['in ' + parent] = kinds.get('in ' + parent, 0) + 1
-            queue.append(place)
+            (later if again and not sure and not more else queue).append(place)
 
         add(dict(url=url, press=press), short(url), True)
         for p in again:  # the places of the last visit, also if the app runs at another port now
@@ -556,7 +561,7 @@ class Look:
                     if light['status'] >= 400 and len(order) > 1: raise Gone(f'it answers {light["status"]}')
                     if light['path'] != short(place['url']) and re.sub(r'/index\.html?$', '/', light['path']) in seen and not place.get('tab'): raise Gone(f'it leads to {light["path"]}')
                     with gate:
-                        if not pages and not again:
+                        if not pages:
                             for path, _ in light['links']: add(dict(url=urllib.parse.urljoin(base, path)), path)
                             if len(order) == 1 or light['path'] == short(url):
                                 for t in light['tabs']: add(dict(url=place['url'], tab=t), f'{label} > {t["label"]}')
@@ -570,7 +575,7 @@ class Look:
                     self.say(f'  {label}')
                 except (Gone, OSError) as e:
                     failed[label] = str(e)
-                    if isinstance(e, NoPicture): self.unseen.append(label)
+                    if isinstance(e, NoPicture): self.unseen.append(label); self.missed.append(place)
                     try: tabs[0].js('1'); tabs[1].js('1'); eye.js('1')
                     except (Gone, OSError):
                         try: tabs, eye = (self.tab('light'), self.tab('dark')), self.eye()
@@ -581,7 +586,7 @@ class Look:
         threads = [threading.Thread(target=work, args=(n == 0,), daemon=True) for n in range(max(1, workers))]
         for t in threads: t.start(); time.sleep(.02)
         for t in threads: t.join()
-        return [results[p['label']] for p in order if p['label'] in results], failed, [p['label'] for p in queue]
+        return [results[p['label']] for p in order if p['label'] in results], failed, [p['label'] for p in queue + later]
 
 
 def short(url):

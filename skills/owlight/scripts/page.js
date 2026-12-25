@@ -247,9 +247,9 @@ O.theme = () => {
 O.mark = m => { const [, on, k] = /^(html|body)(.+)$/.exec(m), e = on === 'body' ? document.body : document.documentElement; if (k[0] === '.') { e.classList.remove('light'); e.classList.add(k.slice(1)); } else { const [, a, v] = /\[([\w-]+)=([\w-]+)\]/.exec(k); e.setAttribute(a, v); } return 1; };
 
 // ---- things that can be pressed
-const DANGER = /\b(delete|remove|destroy|erase|clear|reset|discard|pay|buy|purchase|check ?out|place order|subscribe|donate|submit|send|publish|post|save|confirm|log ?out|sign ?out|log ?in|sign ?in|unsubscribe|deactivate|archive|install|upgrade|transfer|withdraw|download|print|approve|reject|block|ban|run|deploy|restart|logout|signout)\b|删除|移除|清空|重置|支付|付款|购买|结算|下单|提交|发送|发布|保存|确认|退出|注销|登录|订阅|下载|打印|部署|停止/i;
+const DANGER = /\b(delete|remove|destroy|erase|clear|reset|discard|pay|buy|purchase|check ?out|place order|subscribe|donate|submit|send|publish|post|save|confirm|log ?out|sign ?out|log ?in|sign ?in|unsubscribe|deactivate|archive|install|upgrade|transfer|withdraw|download|print|approve|reject|block|ban|run|deploy|restart|logout|signout)\b|(?<!已|最近|被)(?:删除|移除)|清空|重置|支付|付款|购买|结算|下单|提交|发送|发布|保存|确认|退出|注销|登录|订阅|下载|打印|部署|停止/i;
 const label = el => { const out = []; for (const s of [el.getAttribute('aria-label'), el.title, el.innerText, el.value && el.localName === 'input' && el.type !== 'checkbox' ? el.value : ''].map(s => words(s || ''))) if (s && !out.some(o => o.toLowerCase().includes(s.toLowerCase()))) out.push(s); return out.join(' ').slice(0, 80); };
-const HARM = /\b(delete|remove|destroy|trash|garbage|pay|payment|buy|purchase|checkout|cart|submit|send|publish|log ?out|sign ?out|unsubscribe|paper plane|floppy|credit card|arrow right from bracket)\b/i;
+const HARM = /\b(delete|remove|destroy|trash|garbage|pay|payment|buy|purchase|checkout|cart|submit|send|publish|log ?out|sign ?out|unsubscribe|paper plane|floppy|credit card|arrow right from bracket)\b|🗑|🚪/i;
 const spoken = s => s.replace(/[-_:/.]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
 // `btn-dark` is only a black button, and `dark:bg-black` only a colour
 const named = c => c.split(/\s+/).filter(c => !/(dark|light|theme):/.test(c) && !/^(dark|light|night|theme)$|(btn|button|bg|text|nav\w*|border|badge|link|outline|table|card|variant|color|colour|solid|ghost|is|has)[-_]+(outline[-_]+)?(dark|light|night|theme)/i.test(c)).join(' ');
@@ -262,7 +262,7 @@ const GONE_CJK = /退出|登出|注销|註銷|(?<!已|最近|被)(删除|刪除|
 const ASKS = /^\W*(how|why|what|when|where|can)\b|如何|怎么|怎样|为什么|说明|指南|教程|协议|须知/i;  // a page about it
 const leaves = s => !ASKS.test(s) && (OUT.test(spoken(s)) || GONE.test(spoken(s)) || GONE_CJK.test(s));
 // not only by its words: on a phone they may be hidden, and only a bin is left
-const risky = el => { const said = label(el), all = words(el.textContent || ''); return DANGER.test(said) || leaves(said) || all.length < 60 && (DANGER.test(all) || leaves(all)) || HARM.test(spoken([el.id, cls(el), el.getAttribute('name') || '', (el.getAttribute('onclick') || '').replace(/\.remove\w*\(/g, ''), el.getAttribute('formaction') || '', el.getAttribute('data-action') || ''].join(' ')) + ' ' + signs(el) + ' ' + (all.length < 60 ? spoken(all.replace(/_/g, ' ')) : '')); };
+const risky = el => { const said = label(el), all = words(el.textContent || ''); return DANGER.test(said) || leaves(said) || all.length < 60 && (DANGER.test(all) || leaves(all)) || el.matches(asksFirst) || HARM.test(spoken([el.id, cls(el), el.getAttribute('name') || '', (el.getAttribute('onclick') || '').replace(/\.remove\w*\(/g, ''), el.getAttribute('formaction') || '', el.getAttribute('data-action') || ''].join(' ')) + ' ' + signs(el) + ' ' + (all.length < 60 ? spoken(all.replace(/_/g, ' ')) : '')); };
 // The words of a switch for the theme. "Dark chocolate", a night bus and a new topic in a forum are not.
 const DARK = /^\W*(dark|night|light)\W*$|\b(dark|night|light)[ _-]?(mode|theme|appearance|colou?rs?|style|version)\b|\b(switch|toggle|turn|go|use|enable|activate|change|make it)\b.{0,16}\b(dark|night|light)$|\b(light|dark|system|auto)\W+(light|dark|system|auto)\b|\b(appearance|colou?r.?(mode|scheme))\b|^\W*theme\b|\btheme\W*$|\btheme (toggle|switch|mode|settings)|^[^一-鿿\w]*(深色|暗色|夜间|暗黑|浅色|主题|外观)[^一-鿿\w]*$|(深色|暗色|夜间|暗黑|浅色)(模式|主题|外观)|(切换|开启|打开|使用|更换)(到|为|成)?(深色|暗色|夜间|暗黑|浅色|主题|外观)|主题(模式|切换|颜色|设置)|[🌙🌚🌓🌗☀🌞☾☽◐◑]/iu;
 const SWITCH = /\b(dark|night|light) ?(mode|theme|switch|toggle|toggler)\b|\btheme (toggle|toggler|switch|switcher|changer|selector|picker|mode)\b|\b(toggle|switch|change|set) (the )?(theme|dark|night|mode|color)\b|\b(moon|sun)\b|\bcolor (mode|scheme)\b/i;
@@ -293,6 +293,12 @@ O.find = k => { let e = document.documentElement; for (const n of k.split('/')) 
 // in the frame that all pages share, such as the bar on top: once is enough. A header inside of the content belongs to that page alone
 const shared = el => { let yes = false; for (let e = up(el); e; e = up(e)) { if (e.matches('main,article,section,dialog,[role=main],[role=dialog]')) return false; if (e.matches('header,nav,aside,footer,[role=banner],[role=navigation],[class*=sidebar i],[class*=navbar i],[class*=topbar i]')) yes = true; } return yes; };
 const OPENS = /\b(menu|more|options?|settings|preferences|filters?|sort|open|show|view|details|help|info|about|profile|account|notifications?|search|add|new|create|edit|compose|preview|shortcuts|choose|select|pick|invite|share)\b|菜单|更多|选项|设置|筛选|排序|打开|查看|详情|帮助|关于|账户|通知|搜索|新建|添加|新增|编辑|选择|分享|⋯|…|⋮|☰/i;
+// "New chat" in the bar at the side is no page: it makes something. "Sync" starts something. "New arrivals" and "Sync history" are pages
+const first = s => '^[^\\p{L}\\p{N}]*(?:' + s + ')', done = '[^\\p{L}\\p{N}]*$';
+const MAKES = new RegExp(first('(?:new(?! (?:arrivals|releases|features|products|messages|orders|in)\\b)|create|add(?!-?ons?\\b)|compose)\\b|新建|新增|新对话|新聊天|新会话|开启新|添加|创建|发起') + '|^\\s*[+＋➕]\\s*$', 'iu');
+const STARTS = new RegExp(first('(?:start|stop|sync|synchroni[sz]e|refresh|reload|import|export|invite|share|join(?! us\\b)|follow|unfollow|like|vote|accept|decline|generate|duplicate|clone|enable|disable|retry|undo|redo|claim|redeem|mark|clock (?:in|out)|check (?:in|for))\\b|(?:connect|update|pause|resume|record) \\p{L}|开始|同步|刷新|导入|导出|邀请|分享|加入(?!我们)|点赞|生成|签到|打卡|领取|标记|全部已读|一键|立即|启用|开启|禁用|撤销|重试|复制|更新(?=\\p{L})'), 'iu');
+const ABOUT = new RegExp('(?:\\b(?:history|settings|status|logs?|results|jobs|guide)|记录|历史|设置|状态|日志|结果|列表)' + done, 'iu');
+const acts = el => { const s = label(el); return el.matches('[hx-post],[hx-put],[hx-patch],[hx-delete]') || (el.matches('[role=tab]') ? /^\s*[+＋➕]|\b(add|new|create)\b.*\btab\W*$/i.test(s) : MAKES.test(s) || STARTS.test(s) && !ABOUT.test(s)); };
 O.openers = extra => {
   const out = [], seen = new Set();
   for (const el of document.querySelectorAll('button,[role=button],summary,[aria-haspopup],[aria-expanded],[popovertarget],[role=combobox],[data-bs-toggle],[data-state=closed],[data-tooltip],[data-tip],[aria-describedby],[class*=tooltip i],[onmouseenter],[onmouseover]')) {
@@ -304,7 +310,7 @@ O.openers = extra => {
     const pop = el.getAttribute('aria-haspopup'), told = el.localName === 'summary' && !el.parentElement.open || pop && pop !== 'false' || el.getAttribute('aria-expanded') === 'false' || el.hasAttribute('popovertarget') || el.getAttribute('data-state') === 'closed' || /dropdown|modal|offcanvas|collapse/.test(el.getAttribute('data-bs-toggle') || '');
     const tip = el.matches('[data-tooltip],[data-tip],[aria-describedby],[class*=tooltip i],[onmouseenter],[onmouseover],[data-bs-toggle=tooltip]');
     const icon = !said && el.querySelector('svg,i,img');
-    if (!(asked || told || tip || OPENS.test(said) && el.matches('button,[role=button]') || icon && el.matches('button,[role=button]'))) continue;
+    if (!(asked || told || tip || (OPENS.test(said) || MAKES.test(said) && shared(el)) && el.matches('button,[role=button]') || icon && el.matches('button,[role=button]'))) continue;
     const sig = said || name(el) + el.innerHTML.length;
     if (seen.has(sig)) continue;
     seen.add(sig);
@@ -320,11 +326,24 @@ O.fresh = () => {  // what is there now that was not there before the click: onl
   return {ids: out.slice(0, 12).map(id), names: out.slice(0, 3).map(name), floats: out.some(e => { for (let p = e; p; p = up(p)) if (/fixed|absolute/.test(css(p).position)) return true; return e.localName === 'dialog'; }), moved: location.href !== O.url, outside: theme && theme !== document.documentElement && theme !== document.body ? out.some(e => !inside(theme, e)) && name(theme) : ''};
 };
 // A link is opened, not pressed, and then nothing can stop it any more. So the words count, the address, the icon, and what the frameworks add.
-const last = /\/(delete|remove|destroy|(log|sign)[-_]?(out|off))\/?$/i, asksFirst = '[data-confirm],[data-turbo-confirm],[data-method]:not([data-method=get i]),[data-turbo-method]:not([data-turbo-method=get i]),[onclick*="confirm("]';
-const away = (a, u) => { const said = label(a), all = words(a.textContent || ''), at = (u.pathname + ' ' + u.search).replace(/[?&=+]|%[0-9a-f]{2}/gi, ' '); return a.matches(asksFirst) || last.test(u.pathname) || leaves(said) || leaves(all) || !ASKS.test(said) && (OUT.test(spoken(at)) || GONE.test(spoken(at))) || OUT.test(spoken(a.id + ' ' + cls(a)) + ' ' + signs(a)); };
-O.links = () => { const out = new Map(); for (const a of document.querySelectorAll('a[href]')) { let u; try { u = new URL(a.href); } catch (e) { continue; } if (u.origin !== location.origin || a.hasAttribute('download') || away(a, u) || /\.(pdf|zip|png|jpe?g|svg|webp|gif|mp4|csv|json|xml|txt|md|dmg|exe)$/i.test(u.pathname)) continue; const h = /^#!?\//.test(u.hash) ? u.hash : '', k = u.pathname + u.search + h; if (!out.has(k)) out.set(k, label(a)); } return [...out].slice(0, 200); };
+const last = /\/(delete|remove|destroy|(log|sign)[-_]?(out|off))\/?$|\/[^/]+\/[^/]+\/((un)?follow|(up|down)?vote)\/?$|\/(\d+|[\da-f-]{8,})\/(approve|reject|cancel|archive|restart|deploy|run|clear|pay|buy|toggle)\/?$/i, asksFirst = '[data-confirm],[data-turbo-confirm],[data-method]:not([data-method=get i]),[data-turbo-method]:not([data-turbo-method=get i]),[onclick*="confirm("]';
+const CART = /\badd to (my |your )?(cart|basket|bag)\b/i, BIN = /\b(trash|garbage|bin|delete|remove)\b|🗑|🚪/i;
+const route = u => /^#!?\//.test(u.hash) ? u.hash : '';
+const away = (a, u) => {
+  const said = label(a), all = words(a.textContent || ''), r = route(u), where = r ? r.replace(/^#!?/, '') : u.pathname;
+  const at = spoken((u.pathname + ' ' + u.search + ' ' + r).replace(/[?&=+]|%[0-9a-f]{2}/gi, ' '));
+  const marks = spoken([a.id, a.getAttribute('data-action') || '', ...cls(a).split(/\s+/).filter(k => !/^remove[-_]?(underline|style|decoration|margin|padding|border|outline|radius|bg|background|gap|shadow)/i.test(k))].join(' '));
+  if (a.matches(asksFirst) || last.test(u.pathname) || last.test(r) || leaves(said) || all.length < 60 && leaves(all)) return true;
+  if (!ASKS.test(said) && (OUT.test(at) || GONE.test(at)) || OUT.test(marks + ' ' + signs(a)) || GONE.test(marks)) return true;
+  if (CART.test(at + ' ' + marks) || /^\W*add to (my |your )?(cart|basket|bag)\b|^[^\p{L}]*(加入|加到|放入)购物车/iu.test(said)) return true;
+  // only a picture of a bin, and no word. In a mail app it may be the way to the page with what was thrown away: then the address says so
+  return !/\p{L}{2}/u.test(said + ' ' + all) && !/^\/([a-z]+\/)?(trash|bin|deleted)\/?$/i.test(where) && BIN.test([signs(a), said, all, ...[...a.querySelectorAll('img')].map(e => spoken((e.getAttribute('src') || '').replace(/^data:.*/, '').split('/').pop()))].join(' '));
+};
+O.links = () => { const out = new Map(); for (const a of document.querySelectorAll('a[href]')) { let u; try { u = new URL(a.href); } catch (e) { continue; } if (u.origin !== location.origin || a.hasAttribute('download') || away(a, u) || /\.(pdf|zip|png|jpe?g|svg|webp|gif|mp4|csv|json|xml|txt|md|dmg|exe)$/i.test(u.pathname)) continue; const k = u.pathname + u.search + route(u); if (!out.has(k)) out.set(k, label(a)); } return [...out].slice(0, 200); };
 O.risky = risky;
-O.tabs = () => { const out = []; for (const el of document.querySelectorAll('nav button,aside button,[role=tablist] [role=tab],[role=navigation] button,header button,[class*=sidebar i] button,[class*=tabs i] button')) { const s = label(el); if (visible(el) && !off(el) && s && s.length < 28 && !risky(el) && !DARK.test(s) && !(el.form && el.type === 'submit') && !el.hasAttribute('aria-haspopup') && el.getAttribute('aria-selected') !== 'true') out.push({id: id(el), key: path(el), label: s}); } return out.slice(0, 12); };
+const inBars = () => [...document.querySelectorAll('nav button,aside button,[role=tablist] [role=tab],[role=navigation] button,header button,[class*=sidebar i] button,[class*=tabs i] button')].filter(el => { const s = label(el); return visible(el) && !off(el) && s && s.length < 28 && !risky(el) && !DARK.test(s) && !(el.form && el.type === 'submit') && !el.hasAttribute('aria-haspopup') && el.getAttribute('aria-selected') !== 'true'; });
+O.tabs = () => inBars().filter(el => !acts(el)).map(el => ({id: id(el), key: path(el), label: label(el)})).slice(0, 12);
+O.unpressed = () => [...new Set(inBars().filter(el => acts(el) && !OPENS.test(label(el)) && !MAKES.test(label(el)) && !el.hasAttribute('aria-expanded')).map(label))].slice(0, 12);  // the others are pressed later, when nothing can be sent
 
 // ---- states: pointed at, focused, chosen
 O.hovers = () => {

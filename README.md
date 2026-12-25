@@ -100,7 +100,9 @@ The light theme looks the same as before.
 ## It is careful
 
 - It only opens addresses on your own computer, in a browser window that nobody sees, with an empty profile.
-- It opens menus, but it does not press delete, pay, send, save or sign out, in English and Chinese, also when only the icon of a bin is there. While menus are open, every request that could change data is stopped.
+- To find the pages, it follows links and presses the buttons in bars and sidebars. It leaves alone what deletes, pays, sends, saves, cancels, signs out, or starts something like "Sync", in English and Chinese, also when only the icon of a bin is there.
+- Menus, and buttons like "New chat", are only opened while every request that could change data is stopped. (A request that says it only reads, a GET, still goes out.)
+- It knows such buttons and links by their words, icons and addresses, so one with an unusual name can slip through. If the data matters, let it look with a test account.
 - The switch for the dark mode is really pressed. If your app keeps that choice on a server, the test account will have it.
 - Behind a sign-in? You sign in yourself, once, in a window that opens for you. Your agent never asks for the password.
 

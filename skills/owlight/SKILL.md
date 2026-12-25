@@ -4,7 +4,7 @@ description: Fix the dark mode of a web app, or add one. A script opens every pa
 license: MIT
 compatibility: Python 3.9 or newer, standard library only. Chrome, Chromium or Edge to look at the pages.
 metadata:
-  version: "0.1.2"
+  version: "0.1.3"
 ---
 
 # owlight
@@ -29,6 +29,7 @@ Do this **before you change anything**. The first visit is the "before" that all
 
 - If it says how the app turns dark and that is wrong, tell it: `--dark "click:Appearance"`, `--dark class:dark` or `--dark attr:data-theme=dark`.
 - Pages it could not find: `--pages /,/settings,/orders/3`. A window that only one button opens: `--press "Add task"`.
+- It looks at 12 pages at most. If it says "Not looked at yet", look at them as well before you call it done, with the command it names.
 - A sign-in page: never ask for the password. `signin` opens a window where the user signs in by hand.
 - It says "NOT SEEN" if there is no browser, if a sandbox stops it, or if the browser gave no picture of a page. Try once more outside the sandbox. If that is not possible, work from the list it makes of the code, and tell the user that nobody has opened the pages.
 

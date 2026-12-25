@@ -33,7 +33,7 @@ import source
 import visit
 from browser import Browser, Gone, NoPicture, NotSeen
 
-VERSION = '0.1.2'
+VERSION = '0.1.3'
 PORTS = (5173, 3000, 8080, 4321, 8000, 4200, 5000, 3001, 5174, 1234, 8888, 4173, 1313, 9000)
 
 
@@ -82,6 +82,41 @@ def stop(*words, code=2):
 
 
 # ---------------------------------------------------------------- two visits, compared
+
+def causes(results, project, how, canvas):
+    """What is wrong on the pages, one for every cause, and what the browser draws by itself."""
+    problems = hints.gather(results, project, c.lum(canvas) < .5)
+    native = next((p for p in problems if p['kind'] == 'controls'), None)
+    if c.lum(canvas) > .5 and how['dim'] < .3:
+        if not native: native = dict(kind='controls', sure=True, found=[], pages=[results[0]['label']], weight=70); problems.append(native)
+        native['parts'] = ['scrollbars'] + sorted({{'text': 'text fields', 'select': 'lists', 'checkbox': 'checkboxes', 'radio': 'radio buttons'}.get(x, x + ' fields') for r in results for x in r['light']['facts']['native']} - {'hidden fields', 'submit fields', 'button fields'})[:6] + (['links'] if any(f['tag'] == 'a' for f in native['found']) else [])
+    elif native: native['parts'] = sorted({f['tag'] for f in native['found']})
+    return problems
+
+
+def order(p): return not p['sure'], -p['weight']
+
+
+def update(before, now, store, project, leave, missed):
+    """What the first visit did not see belongs to it from now on, so that every later visit looks at it again. And what may stay is no fault any more, else it would count as mended."""
+    known = {r['label'] for r in before['results']}
+    extra = json.loads(json.dumps([r for r in now['results'] if r['label'] not in known]))
+    for theme in (r[t] for r in extra for t in ('light', 'dark')):
+        for s, name in theme['shots'].items():  # the next visit throws the pictures of this one away
+            theme['shots'][s] = f'before-{len(known)}-{name}'
+            shutil.copyfile(store / name, store / theme['shots'][s])
+    before['results'] += extra
+    seen = {r['label'] for r in before['results']}
+    before['missed'] = list({p['label']: p for p in before['missed'] + missed if p['label'] not in seen}.values())
+    before['failed'] = {k: w for k, w in {**before['failed'], **now['failed']}.items() if k not in seen}
+    before['leave'] = now['leave']
+    for r in before['results']: r['dark']['found'] = [f for f in r['dark']['found'] if marked(f) not in leave]
+    if (extra or leave) and before['how']['kind'] != 'none':
+        before['problems'] = sorted(causes(before['results'], project, before['how'], before['canvas']) + [p for p in before['problems'] if not p['found'] and p['kind'] != 'controls'], key=order)
+
+
+def marked(f): return f['kind'], f['tag'], f['cls'], f['says']
+
 
 def element(page, f, theme='dark'):
     """The same element in another visit."""
@@ -211,7 +246,7 @@ def look(a):
         try: last = json.loads((store / 'now.json').read_text(encoding='utf-8')) if (store / 'now.json').exists() else before
         except ValueError: last = before
         for n in re.findall(r'\d+', a.leave):
-            if last and 0 < int(n) <= len(last['problems']): leave |= {(f['kind'], f['tag'], f['cls'], f['says']) for f in last['problems'][int(n) - 1]['found']}
+            if last and 0 < int(n) <= len(last['problems']): leave |= {marked(f) for f in last['problems'][int(n) - 1]['found']}
     folder.mkdir(exist_ok=True); store.mkdir(exist_ok=True)
     if not (folder / '.gitignore').exists(): (folder / '.gitignore').write_text('*\n')
     for old in store.glob(stage + '-*.webp'): old.unlink()
@@ -243,9 +278,9 @@ def look(a):
         shine, button = extra.get('shine'), extra.get('button')
         if button: how['also'] = {k: button.get(k) for k in ('label', 'works', 'remembers', 'set')}
         if button and not shine: shine = button.get('flash')
-        again = [r['light']['place'] for r in before['results']] if before and not a.pages else []
+        again = [r['light']['place'] for r in before['results']] + before['missed'] if before and not a.pages else []
         if before: v.parts = {(r['label'], s) for r in before['results'] for s in r['dark']['shots'] if s.startswith('part')}
-        results, failed, rest = v.tour(url, max(a.most, len(again)), [p for p in (a.pages or '').split(',') if p], a.workers, a.press, again)
+        results, failed, rest = v.tour(url, max(a.most or 12, len(again)), [p for p in (a.pages or '').split(',') if p], a.workers, a.press, again, before['failed'] if again else (), bool(a.most) and a.most > len(again))
         if not results and v.unseen: return only_code(project, 'the pages open, but the browser gives no picture of them', a)
         if not results: return stop('No page could be looked at.', *[f'  {k}: {w}' for k, w in failed.items()])
         facts = v.facts
@@ -254,32 +289,26 @@ def look(a):
         problems = []
         nothing = how['kind'] == 'none'
         if not nothing:
-            for r in results: r['dark']['found'] = [f for f in r['dark']['found'] if (f['kind'], f['tag'], f['cls'], f['says']) not in leave]
-            problems = hints.gather(results, project, c.lum(facts['dark']['canvas']) < .5)
-            native = next((p for p in problems if p['kind'] == 'controls'), None)
-            white = c.lum(facts['dark']['canvas']) > .5 and how['dim'] < .3
-            if white:
-                if not native: native = dict(kind='controls', sure=True, found=[], pages=[results[0]['label']], weight=70); problems.append(native)
-                native['parts'] = ['scrollbars'] + sorted({{'text': 'text fields', 'select': 'lists', 'checkbox': 'checkboxes', 'radio': 'radio buttons'}.get(x, x + ' fields') for r in results for x in r['light']['facts']['native']} - {'hidden fields', 'submit fields', 'button fields'})[:6] + (['links'] if any(f['tag'] == 'a' for f in native['found']) else [])
-            elif native: native['parts'] = sorted({f['tag'] for f in native['found']})
+            for r in results: r['dark']['found'] = [f for f in r['dark']['found'] if marked(f) not in leave]
+            problems = causes(results, project, how, facts['dark']['canvas'])
             if shine: problems.append(dict(kind='flash', sure=True, found=[], pages=[results[0]['label']], ms=shine['ms'], words=shine['words'], weight=60, fix=boot(how, project)))
             if button and not button['works']: problems.append(dict(kind='toggle', sure=False, found=[], pages=[results[0]['label']], label=button['label'], weight=45, fix='press it yourself. If it is the button for the theme, let it win over the setting of the computer'))
             if how['kind'] == 'button' and not how['remembers'] or button and button['works'] and not button['remembers']: problems.append(dict(kind='forgets', sure=True, found=[], pages=[results[0]['label']], weight=44, fix='save it when it is chosen (`localStorage.theme = "dark"`), and read it again when the page is opened. ' + boot(how, project)[0].upper() + boot(how, project)[1:]))
         else: problems.append(dict(kind='none', sure=True, found=[], pages=[r['label'] for r in results], weight=200))
-        problems.sort(key=lambda p: (not p['sure'], -p['weight']))
-        state = dict(version=VERSION, url=url, when=time.strftime('%Y-%m-%d %H:%M'), how=how, problems=problems, results=results, leave=[list(x) for x in leave], states=[r['label'] for r in results])
+        problems.sort(key=order)
+        state = dict(version=VERSION, url=url, when=time.strftime('%Y-%m-%d %H:%M'), how=how, canvas=facts['dark']['canvas'], problems=problems, results=results, leave=[list(x) for x in leave], failed={k: w for k, w in failed.items() if k not in v.unseen}, missed=v.missed, states=[r['label'] for r in results])
+        if before: update(before, state, store, project, leave, v.missed)
         diff = compare(before, state) if before else None
         sheet = folder / 'dark.png'
         try: seen = 0 if nothing else report.sheet(v.first_eye, store, state, sheet)
         except (Gone, OSError): seen = 0
         if diff:
             made = report.page(store, before, state, diff, folder / 'before-after.html')
-            before['leave'] = state['leave']
             (store / 'now.json').write_text(json.dumps(state), encoding='utf-8')
         else: made = False
         (store / 'before.json').write_text(json.dumps(before or state), encoding='utf-8')
         blocked = v.blocked
-    return tell(a, project, facts, how, state, diff, dict(sheet=sheet if seen else None, page=folder / 'before-after.html' if made else None, failed={k: w for k, w in failed.items() if k not in v.unseen}, blind=blind(v.unseen, results), rest=rest, blocked=blocked, seconds=time.time() - began, before=before, url=url, left=len(leave)))
+    return tell(a, project, facts, how, state, diff, dict(sheet=sheet if seen else None, page=folder / 'before-after.html' if made else None, failed=before['failed'] if before else state['failed'], tried=len(results) + len(failed), blind=blind(v.unseen, results), rest=rest, blocked=blocked, seconds=time.time() - began, before=before, url=url, left=len(leave)))
 
 
 def boot(how, project):
@@ -352,7 +381,10 @@ def tell(a, project, facts, how, state, diff, x):
         real = {k: w for k, w in x['failed'].items() if 'nothing changes' not in w and 'leads to' not in w and 'not there' not in w}
         if real: print('Not opened: ' + '; '.join(f'{k} ({w[:80]})' for k, w in list(real.items())[:5]))
     if x['blind']: print(f'NOT SEEN: {"; ".join(x["blind"][:8])}. The browser gave no picture of it, so nothing is said about it. Look again when the computer is less busy, or open it yourself.')
-    if x['rest']: print(f'Not looked at yet: {", ".join(x["rest"][:8])}' + (f' and {len(x["rest"]) - 8} more' if len(x['rest']) > 8 else '') + '. Add them with --pages, or raise --most')
+    links = [p for p in x['rest'] if ' > ' not in p]  # the others are buttons, and have no address
+    if x['rest']: print(f'Not looked at yet: {", ".join(x["rest"][:8])}' + (f' and {len(x["rest"]) - 8} more' if len(x['rest']) > 8 else '') + f'. To look at them as well: --most {-(-(x["tried"] + len(x["rest"])) // 10) * 10}' + (f'. Only at some: --pages {",".join(links[:3])}' if links else ''))
+    kept = [s for s in dict.fromkeys(s for r in results for s in r['light']['unpressed']) if s not in opened]
+    if kept: print(f'Not pressed, because it may start something: {", ".join(hints.quote(s, 30) for s in kept[:6])}. If one of them only opens something: --press {hints.quote(kept[0], 30)}')
     if x['blocked']: print(f'{hints.many(len(x["blocked"]), "request")} that could have changed data {"was" if len(x["blocked"]) == 1 else "were"} stopped while menus were opened.')
     first = results[0]['light']['facts']
     if first['password'] and first['fields'] < 7: print(f'\nThis is a sign-in page. To see what is behind it, let the user sign in once in a window of their own, and never ask for the password:\n  {hints.command("signin", state["url"])}')
@@ -475,7 +507,7 @@ def main(argv=None):
     p.add_argument('target', nargs='?', help='the local address of the running app, or a folder or a file with plain HTML')
     p.add_argument('--project', default='.', help='the folder of the code (default: here)')
     p.add_argument('--pages', help='only these pages: /,/settings,/orders/3')
-    p.add_argument('--most', type=int, default=12, help='how many pages at most (default 12)')
+    p.add_argument('--most', type=int, help='how many pages at most (default 12, and the next time the same ones)')
     p.add_argument('--press', help='also press the button with these words, to see what it opens')
     p.add_argument('--dark', help='how the app becomes dark, if it was not found: click:Words | class:dark | attr:data-theme=dark | system')
     p.add_argument('--phone', action='store_true', help='on the screen of a phone')

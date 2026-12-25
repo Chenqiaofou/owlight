@@ -192,6 +192,11 @@ class Pictures(unittest.TestCase):
         self.assertIn('NOT SEEN: /account.html.', said)
         self.assertIn('Text that is hard to read', said)
         self.assertNotIn('Not opened', said)
+        browser.Tab.ask = self.ask
+        code, said = run(self.tmp)  # it was named, so the next visit looks there
+        self.assertIn('Opened 2 pages', said)
+        self.assertNotIn('NOT SEEN', said)
+        self.assertRegex(said, r'0 fixed, \d+ left, 0 new')
 
     def test_a_part_without_pictures(self):
         """What could not be seen the second time is not called mended."""
@@ -370,15 +375,35 @@ class Apps(unittest.TestCase):
             self.assertEqual((s.asked, sorted(set(s.got) - {'/favicon.ico'})), ([], ['/', '/offers.html']), said)
             self.assertIn('Opened 2 pages', said)
 
+    def test_nothing_is_made_or_started(self):
+        """"New chat" and "Sync" were pressed like the buttons to other pages, and a link that is only a bin was opened. They are left alone, but their colours are measured all the same."""
+        with Server(HERE / 'pages/apps/making') as s:
+            code, said = run(self.tmp, target=s.url)
+            self.assertEqual((s.asked, sorted(set(s.got) - {'/favicon.ico'})), ([], ['/', '/trash/']), said)
+            self.assertIn(': /, /trash/, / > Orders, / > New arrivals, / > Sync history, / > New\n', said)
+            self.assertIn('Also opened what is behind "Products", "New chat".', said)
+            self.assertIn('Text that cannot be read: "Sync", "Whom do you want to write to?"', said)
+            self.assertIn('Not pressed, because it may start something: "Sync", "签到".', said)
+            self.assertNotIn('Not looked at yet', said)
+            code, said = run(self.tmp, '--press', 'Sync', '--fresh', target=s.url)
+            self.assertEqual(s.asked, [], said)
+
     def test_which_links_are_followed(self):
         leave = ['Sign out', 'Log out', 'Log-out', 'LOGOUT', 'Signout', 'Sign off', 'Log off', 'Log me out', 'Sign out of all devices', 'Ada Lovelace Sign out', 'End session', 'Delete', 'Delete my account', 'Remove', 'Unsubscribe', 'Deactivate', 'Cancel subscription', 'Cancel my plan',
                  'Close account', 'Disconnect', 'Revoke', 'Empty cart', 'Clear history', 'Leave team', '退出', '退出登录', '登出', '注销账号', '删除', '移除', '取消订阅', '退订', '停用', '关闭账号', '解除绑定', '清空', 'Abmelden', 'Se déconnecter', 'Cerrar sesión', 'ログアウト', '로그아웃']
-        to = ['/logout', '/log_out', '/users/sign_out', '/auth/signOut', '/logoff.php', '/end-session', '/session/end', '/posts/5/delete', '/cart/remove/5', '/account/deactivate', '/me?action=logout', '/me?logout=1']
+        to = ['/logout', '/log_out', '/users/sign_out', '/auth/signOut', '/logoff.php', '/end-session', '/session/end', '/posts/5/delete', '/cart/remove/5', '/account/deactivate', '/me?action=logout', '/me?logout=1',
+              '/#/logout', '/orders/3/cancel', '/users/ada/follow', '/lamps?add-to-cart=9']
         fine = ['Blog offers', 'Design outline', 'Catalog outdoor', 'Signage', 'Login', 'Sign in', 'Sign up', 'Checkout', 'Logs', 'Recently deleted', 'Removed items', 'Undelete', 'Weekend sessions', 'Sessions', 'Subscription', 'Subscriptions and plans', 'Cancel', 'Cancellation policy', 'Reset password',
                 'How to delete your account', 'How do I sign out?', 'Leave feedback', 'Disconnected devices', 'Clear skies', 'Accounts', '最近删除', '已删除', '如何注销账号', '停用词', '订阅', '登录', '会话']
-        go = ['/blog-outline', '/design-offers', '/changelog', '/catalog/outdoor', '/sessions', '/weekend-session', '/removed-items', '/signin', '/subscription/plans', '/me?sort=login', '/half%?x=100%']
+        go = ['/blog-outline', '/design-offers', '/changelog', '/catalog/outdoor', '/sessions', '/weekend-session', '/removed-items', '/signin', '/subscription/plans', '/me?sort=login', '/half%?x=100%', '/#/orders', '/blog/archive', '/docs/components/toggle', '/guides/deploy']
+        press = ['🗑️', '🚪']  # buttons with only a picture
+        make = ['New chat', 'New', '+ New', '+', 'Create project', 'Add task', 'Sync', 'Sync now', 'Refresh', 'Import', 'Export', 'Invite', 'Share', 'Join', 'Vote', 'Mark all as read', 'Check in', 'Connect wallet', '新建对话', '开启新对话', '添加', '同步', '刷新', '签到', '一键已读', '邀请好友', '更新数据']
+        tabs = ['Orders', 'New arrivals', 'New releases', 'Newsletter', 'News', 'Add-ons', 'Sync history', 'Import settings', 'Marketing', 'Following', 'Likes', 'Shared', 'Invitations', 'Updates', 'Connect', 'Join us', 'Recently deleted', 'Blog offers', '最近删除', '首页', '收藏', '更新', '同步记录', '加入我们', '最新']
+        icon = lambda h, inside, more='': f'<p><a href="{h}"{more}>{inside}</a></p>'
+        bins = [icon('/i1', '<i class="fa fa-trash">&#xf1f8;</i>'), icon('/i2', '🗑️'), icon('/i3', '<svg class="lucide lucide-trash-2" width="9" height="9"></svg>'), icon('/i4', '<img src="/icons/trash.svg" width="9" height="9">'), icon('/i5', 'x', ' class="btn-remove"'), icon('/i6', 'Add to cart'), icon('/i7', '加入购物车')]
+        good = [icon('/trash', '<i class="fa fa-trash"></i>'), icon('/mail/trash/', '🗑️'), icon('/j1', '<svg class="lucide lucide-house" width="9" height="9"></svg>'), icon('/j2', 'Orders', ' class="remove-underline"'), icon('/j3', 'A lamp for the desk<br>Add to cart'), icon('/j4', '<svg class="lucide lucide-trash" width="9" height="9"></svg> How we recycle')]
         links = [(t, f'/a{n}') for n, t in enumerate(leave)] + [('Page', h) for h in to], [(t, f'/b{n}') for n, t in enumerate(fine)] + [('Page', h) for h in go]
-        html = '<!doctype html><meta charset="utf-8"><title>x</title><nav>' + ''.join(f'<button>{t}</button>' for t in leave) + '</nav>' + ''.join(f'<p><a href="{h}">{t}</a></p>' for some in links for t, h in some)
+        html = '<!doctype html><meta charset="utf-8"><title>x</title><nav>' + ''.join(f'<button>{t}</button>' for t in leave) + '</nav>' + ''.join(f'<p><a href="{h}">{t}</a></p>' for some in links for t, h in some) + ''.join(bins + good)
         (self.tmp / 'index.html').write_text(html, encoding='utf-8')
         with Server(self.tmp) as s, browser.Browser() as b:
             t = browser.Tab(b)
@@ -387,7 +412,14 @@ class Apps(unittest.TestCase):
             followed = {h for h, _ in t.js('__owl.links()')}
             self.assertEqual([x for x in links[0] if x[1] in followed], [], 'these must be left alone')
             self.assertEqual([x for x in links[1] if x[1] not in followed], [], 'these are pages like any other')
+            self.assertEqual([h for h in sorted(followed) if h.startswith('/i')], [], 'a bin and nothing else')
+            self.assertEqual({'/trash', '/mail/trash/', '/j1', '/j2', '/j3', '/j4'} - followed, set())
             self.assertEqual(t.js('[...document.querySelectorAll("nav button")].filter(b=>!__owl.risky(b)).map(b=>b.textContent)'), [])
+            bar = lambda words, role='': t.js('((l,r)=>{const n=document.querySelector("nav");n.innerHTML="";const out=[];for(const w of l){n.innerHTML=`<button ${r}>${w}</button>`;if(__owl.tabs().length)out.push(w)}return out})(%s,%s)' % (json.dumps(words), json.dumps(role)))
+            self.assertEqual(bar(press + make), [], 'these must not be pressed')
+            self.assertEqual(bar(tabs), tabs, 'these are pages like any other')
+            self.assertEqual(bar(['New', 'Import', 'Create account', '+', 'Add tab'], 'role="tab"'), ['New', 'Import', 'Create account'], 'a real tab only shows something')
+            self.assertEqual(bar(['Orders'], 'data-confirm="Sure?"') + bar(['Orders'], 'hx-post="/x"'), [])
 
     def test_a_black_button_is_not_a_switch(self):
         with Server(HERE / 'pages/apps/shop') as s:
@@ -439,11 +471,44 @@ class Apps(unittest.TestCase):
             self.assertIn('There is no session', run(self.tmp, target=None, do='forget')[1])
 
     def test_what_is_meant_so_can_be_left(self):
+        """It is not mended, so it does not count as fixed either."""
         at = self.app('many')
         run(at)
-        code, said = run(at, '--leave', '1')
-        self.assertIn('1 thing to fix', said)
-        self.assertIn('that you said are fine', said)
+        for more in (['--leave', '1'], []):
+            code, said = run(at, *more)
+            self.assertIn('1 thing to fix', said)
+            self.assertIn('that you said are fine', said)
+            self.assertIn(': 0 fixed, 1 left, 0 new.', said)
+
+    def test_more_pages_the_next_time(self):
+        """"Raise --most", it said, and then the next visit looked at the same pages again, and did not even name the others."""
+        at = self.tmp / 'app'
+        at.mkdir()
+        page = lambda title, more: f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title}</title><link rel="stylesheet" href="app.css"></head><body><h1>{title}</h1>{more}</body></html>'
+        names = ['Lamps', 'Chairs', 'Tables', 'Beds']
+        css = ':root { color-scheme: light dark; } body { background: light-dark(#fff, #111318); color: light-dark(#1f2937, #e5e7eb); } a { color: inherit; }\n.last { color: %s; }\n'
+        (at / 'app.css').write_text(css % '#26303f', encoding='utf-8')
+        (at / 'index.html').write_text(page('Home', ''.join(f'<p><a href="{n.lower()}.html">{n}</a></p>' for n in names) + '<p><a href="away.html">Away</a></p>'), encoding='utf-8')
+        for n in names: (at / f'{n.lower()}.html').write_text(page(n, '<p class="last">Only at the very end</p>' if n == 'Beds' else '<p>Nothing else</p>'), encoding='utf-8')
+        code, said = run(at, '--most', '2')
+        self.assertEqual(code, 0, said)
+        self.assertIn('Not looked at yet: /chairs.html, /tables.html, /beds.html, /away.html. To look at them as well: --most 10. Only at some: --pages /chairs.html,', said)
+        code, said = run(at)  # the same pages, and it says again what is missing
+        self.assertIn('Opened 2 pages', said)
+        self.assertIn('Not looked at yet: /chairs.html, /tables.html, /beds.html, /away.html.', said)
+        code, said = run(at, '--most', '10')
+        self.assertEqual(code, 1, said)
+        self.assertIn('Opened 5 pages', said)
+        self.assertIn('0 fixed, 1 left, 0 new.', said)
+        self.assertIn('Not opened: /away.html (it answers 404)', said)
+        self.assertNotIn('Not looked at yet', said)
+        (at / 'app.css').write_text(css % 'inherit', encoding='utf-8')
+        code, said = run(at)  # from now on they belong to it
+        self.assertEqual(code, 0, said)
+        self.assertIn('Opened 5 pages', said)
+        self.assertIn('1 fixed, 0 left, 0 new.', said)
+        self.assertIn('Not opened: /away.html (it answers 404)', said)
+        self.assertIn('Only at the very end', (at / 'owlight/before-after.html').read_text(encoding='utf-8'))
 
     def test_on_a_phone(self):
         at = self.app('many')
